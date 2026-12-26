@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -56,20 +57,58 @@
   <style>
     /* Estilos de impressão otimizados para PDF / Relatório */
     @media print {
-      body {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      html, body {
         background-color: #ffffff !important;
         color: #0F172A !important;
+        overflow: visible !important;
+        height: auto !important;
+      }
+      header, .sticky, .fixed {
+        position: static !important;
+        transform: none !important;
       }
       .no-print {
         display: none !important;
+      }
+      main, section, .grid, .bg-white {
+        overflow: visible !important;
+      }
+      .bg-white, .rounded-2xl {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
       }
       .shadow-xs, .shadow-sm, .shadow-md, .shadow-lg {
         box-shadow: none !important;
         border: 1px solid #e2e8f0 !important;
       }
-      canvas {
-        max-height: 240px !important;
+      .print-chart-container {
+        position: relative !important;
+        display: block !important;
+        width: 100% !important;
+        height: 240px !important;
+        overflow: visible !important;
+        break-inside: avoid !important;
       }
+      canvas {
+        display: none !important;
+      }
+      img.print-chart-img {
+        display: block !important;
+        position: relative !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: 230px !important;
+        object-fit: contain !important;
+        margin: 0 auto !important;
+      }
+    }
+
+    img.print-chart-img {
+      display: none;
     }
 
     /* Custom Scrollbar suave */
@@ -352,8 +391,9 @@
                 </h3>
                 <span class="text-[11px] text-glacier-700/70">Top itens (un.)</span>
               </div>
-              <div class="relative h-60 w-full flex-1 flex items-center justify-center">
+              <div class="print-chart-container relative h-60 w-full flex-1 flex items-center justify-center">
                 <canvas id="productChart"></canvas>
+                <img id="productChartPrintImg" class="print-chart-img" alt="Gráfico de Quantidade por Produto" />
                 <p id="productChartEmpty" class="hidden text-xs text-glacier-700/60 text-center">Nenhum dado para exibir neste período.</p>
               </div>
             </div>
@@ -366,8 +406,9 @@
                 </h3>
                 <span class="text-[11px] text-glacier-700/70">Por quantidade</span>
               </div>
-              <div class="relative h-60 w-full flex-1 flex items-center justify-center">
+              <div class="print-chart-container relative h-60 w-full flex-1 flex items-center justify-center">
                 <canvas id="reasonChart"></canvas>
+                <img id="reasonChartPrintImg" class="print-chart-img" alt="Gráfico de Distribuição por Motivo" />
                 <p id="reasonChartEmpty" class="hidden text-xs text-glacier-700/60 text-center">Nenhum dado para exibir neste período.</p>
               </div>
             </div>
@@ -598,20 +639,74 @@
       autoSelectShift();
       renderEmojiPicker();
       setupFormListeners();
+      setupPrintHandlers();
       refreshAllUI();
     });
 
-    function loadData() {
-      try {
-        const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
-        const savedRecords = localStorage.getItem(STORAGE_KEYS.RECORDS);
+    function setupPrintHandlers() {
+      const preparePrintCharts = () => {
+        const pairs = [
+          { chart: productChartInstance, imgId: 'productChartPrintImg' },
+          { chart: reasonChartInstance, imgId: 'reasonChartPrintImg' }
+        ];
+        pairs.forEach(({ chart, imgId }) => {
+          const img = document.getElementById(imgId);
+          if (!img) return;
+          if (chart && chart.canvas) {
+            try {
+              chart.resize();
+              img.src = chart.toBase64Image('image/png', 1);
+              img.classList.remove('hidden');
+            } catch (e) {
+              try {
+                img.src = chart.canvas.toDataURL('image/png');
+                img.classList.remove('hidden');
+              } catch (_) {}
+            }
+          } else {
+            img.removeAttribute('src');
+          }
+        });
+      };
 
-        if (savedProducts) {
-          products = JSON.parse(savedProducts);
-        } else {
-          products = [...DEFAULT_PRODUCTS];
-          saveProducts();
+      const restorePrintCharts = () => {
+        ['productChartPrintImg', 'reasonChartPrintImg'].forEach(id => {
+          const img = document.getElementById(id);
+          if (img) img.removeAttribute('src');
+        });
+        if (productChartInstance) productChartInstance.resize();
+        if (reasonChartInstance) reasonChartInstance.resize();
+      };
+
+      window.addEventListener('beforeprint', preparePrintCharts);
+      window.addEventListener('afterprint', restorePrintCharts);
+
+      if (window.matchMedia) {
+        const mediaQueryList = window.matchMedia('print');
+        const onChange = (e) => (e.matches ? preparePrintCharts() : restorePrintCharts());
+        if (mediaQueryList.addEventListener) {
+          mediaQueryList.addEventListener('change', onChange);
+        } else if (mediaQueryList.addListener) {
+          mediaQueryList.addListener(onChange);
         }
+      }
+    }
+
+    function triggerPrintPDF() {
+      if (productChartInstance) productChartInstance.resize();
+      if (reasonChartInstance) reasonChartInstance.resize();
+      const pairs = [
+        { chart: productChartInstance, imgId: 'productChartPrintImg' },
+        { chart: reasonChartInstance, imgId: 'reasonChartPrintImg' }
+      ];
+      pairs.forEach(({ chart, imgId }) => {
+        const img = document.getElementById(imgId);
+        if (img && chart && chart.canvas) {
+          img.src = chart.toBase64Image('image/png', 1);
+        }
+      });
+      window.print();
+    }
 
         if (savedRecords) {
           wasteRecords = JSON.parse(savedRecords);
@@ -812,9 +907,10 @@
         grid.innerHTML = `
           <div class="col-span-full text-center py-4 px-2 bg-ice-50 rounded-xl border border-dashed border-ice-300">
             <p class="text-xs text-glacier-700/80 mb-2">Nenhum produto na lista.</p>
-            <button type="button" onclick="switchTab('produtos')" class="text-xs font-bold text-frost-700 underline">
-              Cadastrar produtos agora
-            </button>
+          <button onclick="window.print()" title="Imprimir ou Salvar PDF" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-ice-100 text-glacier-800 border border-ice-200 hover:bg-ice-200 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i>
+            <span class="hidden md:inline">PDF / Imprimir</span>
+          </button>
           </div>
         `;
         hiddenInput.value = '';
@@ -1321,8 +1417,9 @@
             <td class="py-3 px-3 text-xs text-glacier-700/80 max-w-xs truncate" title="${rec.note || ''}">${rec.note || '—'}</td>
             <td class="py-3 px-3 text-center no-print">
               <button onclick="promptDeleteRecord('${rec.id}')" title="Excluir lançamento" class="p-1.5 rounded-lg text-glacier-700/60 hover:text-rose-600 hover:bg-rose-50 transition">
-                <i class="fa-solid fa-trash-can"></i>
-              </button>
+            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-glacier-800 text-white hover:bg-glacier-900 transition flex items-center gap-1.5 shadow-xs">
+              <i class="fa-solid fa-file-pdf"></i> Imprimir / PDF
+            </button>
             </td>
           `;
           tbody.appendChild(tr);
@@ -1481,3 +1578,4 @@
   </script>
 </body>
 </html>
+```
