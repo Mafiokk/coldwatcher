@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ColdWatcher — Gestão de Desperdício para Sorveteria</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Chart.js para Gráficos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            ice: {
+              50: '#F8FAFC',
+              100: '#F1F5F9',
+              200: '#E2E8F0',
+              300: '#CBD5E1',
+            },
+            frost: {
+              50: '#ECFEFF',
+              100: '#CFFAFE',
+              500: '#06B6D4',
+              600: '#0891B2',
+              700: '#0E7490',
+            },
+            glacier: {
+              700: '#334155',
+              800: '#1E293B',
+              900: '#0F172A',
+            },
+            mint: {
+              50: '#F0FDF4',
+              100: '#DCFCE7',
+              600: '#16A34A',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Estilos de impressão otimizados para PDF / Relatório */
+    @media print {
+      body {
+        background-color: #ffffff !important;
+        color: #0F172A !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .shadow-xs, .shadow-sm, .shadow-md, .shadow-lg {
+        box-shadow: none !important;
+        border: 1px solid #e2e8f0 !important;
+      }
+      canvas {
+        max-height: 240px !important;
+      }
+    }
+
+    /* Custom Scrollbar suave */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="bg-ice-100 text-glacier-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast / Notificação Flutuante -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal de Confirmação Customizado -->
+  <div id="confirmModal" class="fixed inset-0 bg-glacier-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-ice-200">
+      <div class="flex items-center gap-3 text-rose-600 mb-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+        </div>
+        <h3 id="confirmTitle" class="font-display font-bold text-lg text-glacier-900">Confirmar ação</h3>
+      </div>
+      <p id="confirmMessage" class="text-glacier-700 text-sm leading-relaxed mb-6">Tem certeza que deseja continuar?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirmCancelBtn" class="px-4 py-2.5 rounded-xl text-sm font-medium text-glacier-700 bg-ice-100 hover:bg-ice-200 transition">
+          Cancelar
+        </button>
+        <button id="confirmOkBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition shadow-sm">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabeçalho / Barra de Navegação -->
+  <header class="bg-white border-b border-ice-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between py-3.5 gap-3">
+        <!-- Marca ColdWatcher -->
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-frost-500 to-sky-700 text-white flex items-center justify-center shadow-sm">
+            <i class="fa-solid fa-snowflake text-xl"></i>
+          </div>
+          <div>
+            <h1 class="font-display font-extrabold text-xl tracking-tight text-glacier-900 leading-none">
+              Cold<span class="text-frost-600">Watcher</span>
+            </h1>
+            <p class="text-xs text-glacier-700/80 mt-0.5">Controle de Desperdício & Perdas</p>
+          </div>
+        </div>
+
+        <!-- Navegação Principal (3 Abas) -->
+        <nav class="flex items-center bg-ice-100 p-1 rounded-xl border border-ice-200 no-print order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-start">
+          <button onclick="switchTab('operacao')" id="tab-operacao" class="tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-white text-frost-700 shadow-xs">
+            <i class="fa-solid fa-cash-register"></i>
+            <span>Balcão</span>
+          </button>
+          <button onclick="switchTab('produtos')" id="tab-produtos" class="tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-glacier-700 hover:text-glacier-900">
+            <i class="fa-solid fa-ice-cream"></i>
+            <span>Produtos</span>
+          </button>
+          <button onclick="switchTab('historico')" id="tab-historico" class="tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-glacier-700 hover:text-glacier-900">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>Histórico</span>
+          </button>
+        </nav>
+
+        <!-- Ações Rápidas Header -->
+        <div class="flex items-center gap-2 no-print order-2 sm:order-3">
+          <button onclick="exportCSV()" title="Exportar planilha Excel (CSV)" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-mint-50 text-mint-600 border border-mint-100 hover:bg-mint-100 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-excel"></i>
+            <span class="hidden md:inline">Exportar CSV</span>
+          </button>
+          <button onclick="window.print()" title="Imprimir ou Salvar PDF" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-ice-100 text-glacier-800 border border-ice-200 hover:bg-ice-200 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i>
+            <span class="hidden md:inline">PDF / Imprimir</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ===================================================================== -->
+    <!-- ABA 1: BALCÃO (REGISTRO RÁPIDO) & DASHBOARD                           -->
+    <!-- ===================================================================== -->
+    <section id="view-operacao" class="space-y-6">
+
+      <!-- Barra de Filtro de Período + Banner de Dados de Exemplo -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-ice-200 shadow-xs">
+        <div class="flex flex-wrap items-center gap-2 no-print">
+          <span class="text-xs font-bold uppercase tracking-wider text-glacier-700/70 mr-1">
+            <i class="fa-regular fa-calendar mr-1"></i> Período:
+          </span>
+          <button onclick="setPeriodFilter('today')" data-period="today" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-frost-600 text-white transition">Hoje</button>
+          <button onclick="setPeriodFilter('7days')" data-period="7days" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-ice-100 text-glacier-700 hover:bg-ice-200 transition">Últimos 7 dias</button>
+          <button onclick="setPeriodFilter('month')" data-period="month" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-ice-100 text-glacier-700 hover:bg-ice-200 transition">Este mês</button>
+          <button onclick="setPeriodFilter('all')" data-period="all" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-ice-100 text-glacier-700 hover:bg-ice-200 transition">Todo o histórico</button>
+        </div>
+
+        <div id="demoBanner" class="flex items-center justify-between sm:justify-end gap-3 bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-xl text-xs text-sky-900 no-print">
+          <span><i class="fa-solid fa-sparkles text-sky-600 mr-1"></i> Dados de exemplo ativos</span>
+          <button onclick="promptClearDemoData()" class="font-bold underline hover:text-rose-600 transition">
+            Limpar exemplos
+          </button>
+        </div>
+      </div>
+
+      <!-- Cards de Métricas (KPIs) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- KPI 1: Total de Itens -->
+        <div class="bg-white p-5 rounded-2xl border border-ice-200 shadow-xs flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-glacier-700/70">Itens Desperdiçados</p>
+            <h2 id="kpiTotalItems" class="font-display font-extrabold text-3xl text-frost-600 mt-1">0</h2>
+            <p id="kpiPeriodLabel" class="text-xs text-glacier-700/70 mt-1">No período selecionado</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-frost-50 text-frost-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-trash-can text-lg"></i>
+          </div>
+        </div>
+
+        <!-- KPI 2: Produto Mais Desperdiçado -->
+        <div class="bg-white p-5 rounded-2xl border border-ice-200 shadow-xs flex items-start justify-between">
+          <div class="min-w-0 pr-2">
+            <p class="text-xs font-semibold uppercase tracking-wider text-glacier-700/70">Maior Vilão (Produto)</p>
+            <h2 id="kpiTopProduct" class="font-display font-bold text-xl text-glacier-900 mt-1.5 truncate">—</h2>
+            <p id="kpiTopProductSub" class="text-xs text-glacier-700/70 mt-1">Sem registros</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-ice-cream text-lg"></i>
+          </div>
+        </div>
+
+        <!-- KPI 3: Principal Motivo -->
+        <div class="bg-white p-5 rounded-2xl border border-ice-200 shadow-xs flex items-start justify-between">
+          <div class="min-w-0 pr-2">
+            <p class="text-xs font-semibold uppercase tracking-wider text-glacier-700/70">Principal Motivo</p>
+            <h2 id="kpiTopReason" class="font-display font-bold text-xl text-glacier-900 mt-1.5 truncate">—</h2>
+            <p id="kpiTopReasonSub" class="text-xs text-glacier-700/70 mt-1">Sem registros</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-circle-exclamation text-lg"></i>
+          </div>
+        </div>
+
+        <!-- KPI 4: Turno com Maior Perda -->
+        <div class="bg-white p-5 rounded-2xl border border-ice-200 shadow-xs flex items-start justify-between">
+          <div class="min-w-0 pr-2">
+            <p class="text-xs font-semibold uppercase tracking-wider text-glacier-700/70">Turno Mais Crítico</p>
+            <h2 id="kpiTopShift" class="font-display font-bold text-xl text-glacier-900 mt-1.5 truncate">—</h2>
+            <p id="kpiTopShiftSub" class="text-xs text-glacier-700/70 mt-1">Sem registros</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-mint-50 text-mint-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-clock text-lg"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid Principal: Registro Rápido (Esquerda) + Gráficos (Direita) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- FORMULÁRIO DE REGISTRO RÁPIDO (5 colunas no desktop) -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-ice-200 shadow-sm p-5 sm:p-6 no-print">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-lg bg-frost-600 text-white flex items-center justify-center text-sm">
+                <i class="fa-solid fa-plus"></i>
+              </span>
+              <h2 class="font-display font-bold text-lg text-glacier-900">Registrar Desperdício</h2>
+            </div>
+            <button type="button" onclick="switchTab('produtos')" class="text-xs font-semibold text-frost-700 bg-frost-50 hover:bg-frost-100 px-2.5 py-1.5 rounded-lg border border-frost-100 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-sliders"></i> Gerenciar Produtos
+            </button>
+          </div>
+
+          <form id="wasteForm" class="space-y-4">
+            <!-- Botões Rápidos de Seleção de Produto -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-2">
+                1. Selecione o Produto
+              </label>
+              <div id="quickProductGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-52 overflow-y-auto pr-1">
+                <!-- Preenchido via JS -->
+              </div>
+              <input type="hidden" id="selectedProductId" required />
+            </div>
+
+            <!-- Quantidade com botões táteis grandes (-1, +1, +5, +10) -->
+            <div>
+              <label for="wasteQty" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
+                2. Quantidade Perdida (Unidades)
+              </label>
+              <div class="flex items-center gap-1.5 sm:gap-2">
+                <button type="button" onclick="adjustQty(-1)" class="w-11 h-11 rounded-xl bg-ice-100 hover:bg-ice-200 active:scale-95 text-glacier-900 font-bold text-base transition flex items-center justify-center border border-ice-200 shrink-0">
+                  -1
+                </button>
+                <input type="number" id="wasteQty" min="1" max="9999" value="1" required
+                  class="w-full min-w-[60px] h-11 text-center font-display font-bold text-xl bg-ice-50 border border-ice-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-frost-500 text-glacier-900" />
+                <button type="button" onclick="adjustQty(1)" class="w-11 h-11 rounded-xl bg-ice-100 hover:bg-ice-200 active:scale-95 text-glacier-900 font-bold text-sm transition flex items-center justify-center border border-ice-200 shrink-0">
+                  +1
+                </button>
+                <button type="button" onclick="adjustQty(5)" class="w-11 h-11 rounded-xl bg-ice-100 hover:bg-ice-200 active:scale-95 text-glacier-900 font-bold text-sm transition flex items-center justify-center border border-ice-200 shrink-0">
+                  +5
+                </button>
+                <button type="button" onclick="adjustQty(10)" class="w-11 h-11 rounded-xl bg-ice-100 hover:bg-ice-200 active:scale-95 text-glacier-900 font-bold text-sm transition flex items-center justify-center border border-ice-200 shrink-0">
+                  +10
+                </button>
+              </div>
+            </div>
+
+            <!-- Motivo do Desperdício -->
+            <div>
+              <label for="wasteReason" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
+                3. Motivo da Perda
+              </label>
+              <select id="wasteReason" required
+                class="w-full h-11 px-3.5 bg-ice-50 border border-ice-300 rounded-xl text-sm font-medium text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500">
+                <option value="Quebrado / Danificado">💔 Quebrado / Danificado no manuseio</option>
+                <option value="Erro no preparo">📝 Erro no pedido / preparo</option>
+                <option value="Queda / Acidente">💥 Queda no chão / Acidente</option>
+                <option value="Derretido / Fora de temperatura">🫠 Derretido / Fora de temperatura</option>
+                <option value="Vencido / Qualidade">📅 Vencido / Qualidade</option>
+                <option value="Outro">📌 Outro motivo</option>
+              </select>
+            </div>
+
+            <!-- Turno e Observação -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="wasteShift" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
+                  Turno
+                </label>
+                <select id="wasteShift"
+                  class="w-full h-10 px-3 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500">
+                  <option value="Manhã">☀️ Manhã</option>
+                  <option value="Tarde">🌤️ Tarde</option>
+                  <option value="Noite">🌙 Noite</option>
+                </select>
+              </div>
+              <div>
+                <label for="wasteNote" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
+                  Observação / Resp.
+                </label>
+                <input type="text" id="wasteNote" placeholder="Ex: Caixa amassada (Ana)"
+                  class="w-full h-10 px-3 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 placeholder-glacier-700/40 focus:outline-none focus:ring-2 focus:ring-frost-500" />
+              </div>
+            </div>
+
+            <!-- Botão Salvar -->
+            <button type="submit"
+              class="w-full py-3.5 px-5 rounded-xl bg-frost-600 hover:bg-frost-700 active:scale-[0.99] text-white font-display font-bold text-base shadow-md shadow-frost-600/20 transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-check-circle"></i>
+              <span>Registrar Desperdício</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- GRÁFICOS ANALÍTICOS (7 colunas no desktop) -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Gráfico 1: Desperdício por Produto (Unidades) -->
+            <div class="bg-white p-5 rounded-2xl border border-ice-200 shadow-xs flex flex-col">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-display font-bold text-sm text-glacier-900">
+                  <i class="fa-solid fa-chart-bar text-frost-600 mr-1.5"></i> Quantidade por Produto
+                </h3>
+                <span class="text-[11px] text-glacier-700/70">Top itens (un.)</span>
+              </div>
+              <div class="relative h-60 w-full flex-1 flex items-center justify-center">
+                <canvas id="productChart"></canvas>
+                <p id="productChartEmpty" class="hidden text-xs text-glacier-700/60 text-center">Nenhum dado para exibir neste período.</p>
+              </div>
+            </div>
+
+            <!-- Gráfico 2: Desperdício por Motivo (%) -->
+            <div class="bg-white p-5 rounded-2xl border border-ice-200 shadow-xs flex flex-col">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="font-display font-bold text-sm text-glacier-900">
+                  <i class="fa-solid fa-chart-pie text-sky-600 mr-1.5"></i> Distribuição por Motivo
+                </h3>
+                <span class="text-[11px] text-glacier-700/70">Por quantidade</span>
+              </div>
+              <div class="relative h-60 w-full flex-1 flex items-center justify-center">
+                <canvas id="reasonChart"></canvas>
+                <p id="reasonChartEmpty" class="hidden text-xs text-glacier-700/60 text-center">Nenhum dado para exibir neste período.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Últimos Registros Rápidos (Resumo Recente) -->
+          <div class="bg-white p-5 rounded-2xl border border-ice-200 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-display font-bold text-sm text-glacier-900">
+                <i class="fa-solid fa-bolt text-amber-500 mr-1.5"></i> Últimos Lançamentos do Período
+              </h3>
+              <button onclick="switchTab('historico')" class="text-xs font-semibold text-frost-700 hover:underline no-print">
+                Ver histórico completo →
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-ice-200 text-[11px] font-bold uppercase text-glacier-700/70">
+                    <th class="py-2 pr-3">Horário</th>
+                    <th class="py-2 px-3">Produto</th>
+                    <th class="py-2 px-3 text-center">Qtd</th>
+                    <th class="py-2 px-3">Motivo</th>
+                    <th class="py-2 pl-3 text-right">Turno</th>
+                  </tr>
+                </thead>
+                <tbody id="recentTableBody" class="divide-y divide-ice-100 text-sm">
+                  <!-- Preenchido via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 2: GERENCIAR PRODUTOS (ADICIONAR E REMOVER ITENS SEM PREÇO)       -->
+    <!-- ===================================================================== -->
+    <section id="view-produtos" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Formulário para Adicionar Novo Produto (5 colunas) -->
+        <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-ice-200 shadow-xs">
+          <div class="flex items-center gap-2.5 mb-2">
+            <span class="w-8 h-8 rounded-lg bg-frost-600 text-white flex items-center justify-center text-sm">
+              <i class="fa-solid fa-plus"></i>
+            </span>
+            <h2 class="font-display font-bold text-lg text-glacier-900">Novo Produto</h2>
+          </div>
+          <p class="text-xs text-glacier-700/80 mb-5">
+            Adicione itens ao painel rápido do balcão. Nenhuma informação de preço é necessária.
+          </p>
+
+          <form id="productForm" class="space-y-4">
+            <div>
+              <label for="newProdName" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
+                Nome do Produto
+              </label>
+              <input type="text" id="newProdName" required placeholder="Ex: Taça Kids, Potinho 200ml, Picolé..."
+                class="w-full h-11 px-3.5 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-2">
+                Escolha um Ícone
+              </label>
+              <div id="emojiPickerGrid" class="grid grid-cols-5 sm:grid-cols-9 gap-2">
+                <!-- Botões de emoji preenchidos via JS -->
+              </div>
+              <input type="hidden" id="newProdEmoji" value="🍦" />
+            </div>
+
+            <button type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-frost-600 hover:bg-frost-700 text-white font-display font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm">
+              <i class="fa-solid fa-plus-circle"></i>
+              <span>Adicionar à Lista</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Lista de Produtos Cadastrados (7 colunas) -->
+        <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-ice-200 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display font-bold text-lg text-glacier-900">Produtos Ativos no Balcão</h2>
+              <p class="text-xs text-glacier-700/70">Remover um produto tira ele dos botões rápidos, mas preserva o histórico antigo.</p>
+            </div>
+            <button type="button" onclick="promptRestoreDefaultProducts()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-ice-100 text-glacier-700 hover:bg-ice-200 border border-ice-200 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-rotate-left"></i> Restaurar Padrões
+            </button>
+          </div>
+
+          <div id="productListContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <!-- Cards dos produtos preenchidos via JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ABA 3: HISTÓRICO DETALHADO E FILTROS                                  -->
+    <!-- ===================================================================== -->
+    <section id="view-historico" class="hidden space-y-6">
+      <div class="bg-white p-5 sm:p-6 rounded-2xl border border-ice-200 shadow-xs space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="font-display font-bold text-lg text-glacier-900">Histórico Completo de Desperdícios</h2>
+            <p class="text-xs text-glacier-700/70">Filtre registros, audite perdas por turno ou exporte relatórios.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-mint-600 text-white hover:bg-green-700 transition flex items-center gap-1.5 shadow-xs">
+              <i class="fa-solid fa-file-csv"></i> Baixar Excel (CSV)
+            </button>
+            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-glacier-800 text-white hover:bg-glacier-900 transition flex items-center gap-1.5 shadow-xs">
+              <i class="fa-solid fa-file-pdf"></i> Imprimir / PDF
+            </button>
+            <button onclick="promptClearAllHistory()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-trash"></i> Limpar Histórico
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra de Busca e Filtros -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 no-print">
+          <div class="relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-glacier-700/40 text-sm"></i>
+            <input type="text" id="historySearch" oninput="renderHistoryTable()" placeholder="Buscar produto ou observação..."
+              class="w-full h-10 pl-9 pr-3 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500" />
+          </div>
+
+          <select id="historyFilterProduct" onchange="renderHistoryTable()"
+            class="h-10 px-3 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500">
+            <option value="ALL">Todos os produtos</option>
+          </select>
+
+          <select id="historyFilterReason" onchange="renderHistoryTable()"
+            class="h-10 px-3 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500">
+            <option value="ALL">Todos os motivos</option>
+            <option value="Quebrado / Danificado">Quebrado / Danificado</option>
+            <option value="Erro no preparo">Erro no preparo</option>
+            <option value="Queda / Acidente">Queda / Acidente</option>
+            <option value="Derretido / Fora de temperatura">Derretido / Fora de temperatura</option>
+            <option value="Vencido / Qualidade">Vencido / Qualidade</option>
+            <option value="Outro">Outro</option>
+          </select>
+        </div>
+
+        <!-- Tabela Detalhada -->
+        <div class="overflow-x-auto pt-2">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b-2 border-ice-200 text-xs font-bold uppercase text-glacier-700/70 bg-ice-50">
+                <th class="py-3 px-3 rounded-tl-xl">Data / Hora</th>
+                <th class="py-3 px-3">Produto</th>
+                <th class="py-3 px-3 text-center">Qtd</th>
+                <th class="py-3 px-3">Motivo</th>
+                <th class="py-3 px-3">Turno</th>
+                <th class="py-3 px-3">Observação</th>
+                <th class="py-3 px-3 text-center rounded-tr-xl no-print">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="fullHistoryTableBody" class="divide-y divide-ice-100 text-sm">
+              <!-- Preenchido via JS -->
+            </tbody>
+            <tfoot>
+              <tr class="bg-ice-100 font-bold text-glacier-900 border-t-2 border-ice-200">
+                <td colspan="2" class="py-3 px-3 text-xs uppercase">Total Filtrado (Unidades)</td>
+                <td id="historyFooterQty" class="py-3 px-3 text-center text-frost-700 text-base">0</td>
+                <td colspan="3"></td>
+                <td class="no-print"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="bg-white border-t border-ice-200 py-4 mt-8 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-glacier-700/70 gap-2">
+      <p><strong>ColdWatcher</strong> — Controle Inteligente de Desperdício para Sorveterias</p>
+      <p><i class="fa-solid fa-database mr-1 text-frost-600"></i> Dados salvos localmente no navegador</p>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT: LÓGICA DO SISTEMA, PRODUTOS, GRÁFICOS E EXPORTAÇÃO          -->
+  <!-- ======================================================================= -->
+  <script>
+    // Chaves de armazenamento no localStorage
+    const STORAGE_KEYS = {
+      PRODUCTS: 'coldwatcher_products_v1',
+      RECORDS: 'coldwatcher_records_v1',
+      DEMO_FLAG: 'coldwatcher_has_demo_v1'
+    };
+
+    // Emojis disponíveis no seletor rápido
+    const AVAILABLE_EMOJIS = ['🍦', '🧇', '🍨', '🥤', '🥣', '🍫', '🍓', '🧊', '📦'];
+
+    // Catálogo inicial padrão (sem preços)
+    const DEFAULT_PRODUCTS = [
+      { id: 'prod_1', name: 'Casquinha', emoji: '🍦' },
+      { id: 'prod_2', name: 'Cascão', emoji: '🧇' },
+      { id: 'prod_3', name: 'Sundae', emoji: '🍨' },
+      { id: 'prod_4', name: 'Milkshake', emoji: '🥤' },
+      { id: 'prod_5', name: 'Copinho', emoji: '🥣' },
+      { id: 'prod_6', name: 'Calda / Cobertura', emoji: '🍫' }
+    ];
+
+    // Estado da Aplicação
+    let products = [];
+    let wasteRecords = [];
+    let currentPeriod = 'today'; // 'today' | '7days' | 'month' | 'all'
+    let productChartInstance = null;
+    let reasonChartInstance = null;
+
+    // -------------------------------------------------------------------------
+    // INICIALIZAÇÃO E PERSISTÊNCIA
+    // -------------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      autoSelectShift();
+      renderEmojiPicker();
+      setupFormListeners();
+      refreshAllUI();
+    });
+
+    function loadData() {
+      try {
+        const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+        const savedRecords = localStorage.getItem(STORAGE_KEYS.RECORDS);
+
+        if (savedProducts) {
+          products = JSON.parse(savedProducts);
+        } else {
+          products = [...DEFAULT_PRODUCTS];
+          saveProducts();
+        }
+
+        if (savedRecords) {
+          wasteRecords = JSON.parse(savedRecords);
+        } else {
+          // Gera dados de exemplo apenas na primeira vez que o localStorage estiver vazio
+          wasteRecords = generateInitialDemoRecords();
+          localStorage.setItem(STORAGE_KEYS.DEMO_FLAG, 'true');
+          saveRecords();
+        }
+      } catch (err) {
+        console.error('Erro ao carregar dados do localStorage:', err);
+        products = [...DEFAULT_PRODUCTS];
+        wasteRecords = [];
+      }
+    }
+
+    function generateInitialDemoRecords() {
+      const now = new Date();
+      const minutesAgo = (mins) => new Date(now.getTime() - mins * 60000).toISOString();
+
+      return [
+        {
+          id: 'demo_1',
+          productId: 'prod_1',
+          productName: 'Casquinha',
+          productEmoji: '🍦',
+          quantity: 6,
+          reason: 'Quebrado / Danificado',
+          shift: 'Manhã',
+          note: 'Pacote aberto veio com bordas quebradas',
+          timestamp: minutesAgo(140),
+          isDemo: true
+        },
+        {
+          id: 'demo_2',
+          productId: 'prod_3',
+          productName: 'Sundae',
+          productEmoji: '🍨',
+          quantity: 2,
+          reason: 'Erro no preparo',
+          shift: 'Tarde',
+          note: 'Cliente pediu morango e saiu chocolate',
+          timestamp: minutesAgo(85),
+          isDemo: true
+        },
+        {
+          id: 'demo_3',
+          productId: 'prod_2',
+          productName: 'Cascão',
+          productEmoji: '🧇',
+          quantity: 4,
+          reason: 'Queda / Acidente',
+          shift: 'Tarde',
+          note: 'Escorregou no suporte do balcão',
+          timestamp: minutesAgo(45),
+          isDemo: true
+        },
+        {
+          id: 'demo_4',
+          productId: 'prod_4',
+          productName: 'Milkshake',
+          productEmoji: '🥤',
+          quantity: 1,
+          reason: 'Derretido / Fora de temperatura',
+          shift: 'Tarde',
+          note: 'Calda muito líquida, refeito para cliente',
+          timestamp: minutesAgo(15),
+          isDemo: true
+        }
+      ];
+    }
+
+    function saveProducts() {
+      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+    }
+
+    function saveRecords() {
+      localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(wasteRecords));
+    }
+
+    function autoSelectShift() {
+      const hour = new Date().getHours();
+      const shiftSelect = document.getElementById('wasteShift');
+      if (hour >= 6 && hour < 12) shiftSelect.value = 'Manhã';
+      else if (hour >= 12 && hour < 18) shiftSelect.value = 'Tarde';
+      else shiftSelect.value = 'Noite';
+    }
+
+    // -------------------------------------------------------------------------
+    // FORMATAÇÃO UTILITÁRIA
+    // -------------------------------------------------------------------------
+    function formatDateTime(isoString) {
+      const d = new Date(isoString);
+      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' +
+             d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatFullDateTime(isoString) {
+      const d = new Date(isoString);
+      return d.toLocaleDateString('pt-BR') + ' ' +
+             d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // -------------------------------------------------------------------------
+    // NAVEGAÇÃO ENTRE ABAS E FILTRO DE PERÍODO
+    // -------------------------------------------------------------------------
+    function switchTab(tabName) {
+      const views = ['operacao', 'produtos', 'historico'];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        const btn = document.getElementById(`tab-${v}`);
+        if (v === tabName) {
+          el.classList.remove('hidden');
+          btn.classList.add('bg-white', 'text-frost-700', 'shadow-xs');
+          btn.classList.remove('text-glacier-700');
+        } else {
+          el.classList.add('hidden');
+          btn.classList.remove('bg-white', 'text-frost-700', 'shadow-xs');
+          btn.classList.add('text-glacier-700');
+        }
+      });
+
+      if (tabName === 'produtos') {
+        renderProductManagementList();
+      } else if (tabName === 'historico') {
+        populateHistoryProductFilter();
+        renderHistoryTable();
+      }
+    }
+
+    function setPeriodFilter(period) {
+      currentPeriod = period;
+      document.querySelectorAll('.period-btn').forEach(btn => {
+        if (btn.dataset.period === period) {
+          btn.classList.remove('bg-ice-100', 'text-glacier-700');
+          btn.classList.add('bg-frost-600', 'text-white');
+        } else {
+          btn.classList.add('bg-ice-100', 'text-glacier-700');
+          btn.classList.remove('bg-frost-600', 'text-white');
+        }
+      });
+      refreshDashboard();
+    }
+
+    function getFilteredRecordsByPeriod() {
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      return wasteRecords.filter(rec => {
+        const recDate = new Date(rec.timestamp);
+        if (currentPeriod === 'today') {
+          return recDate >= startOfToday;
+        }
+        if (currentPeriod === '7days') {
+          const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          return recDate >= sevenDaysAgo;
+        }
+        if (currentPeriod === 'month') {
+          return recDate.getMonth() === now.getMonth() && recDate.getFullYear() === now.getFullYear();
+        }
+        return true; // 'all'
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // ATUALIZAÇÃO GERAL DA INTERFACE
+    // -------------------------------------------------------------------------
+    function refreshAllUI() {
+      renderQuickProductButtons();
+      renderProductManagementList();
+      refreshDashboard();
+      populateHistoryProductFilter();
+      renderHistoryTable();
+      updateDemoBannerVisibility();
+    }
+
+    function updateDemoBannerVisibility() {
+      const hasDemo = wasteRecords.some(r => r.isDemo);
+      const banner = document.getElementById('demoBanner');
+      if (hasDemo) {
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+      } else {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // SEÇÃO 1: REGISTRO RÁPIDO NO BALCÃO
+    // -------------------------------------------------------------------------
+    function renderQuickProductButtons() {
+      const grid = document.getElementById('quickProductGrid');
+      const hiddenInput = document.getElementById('selectedProductId');
+      grid.innerHTML = '';
+
+      if (products.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-4 px-2 bg-ice-50 rounded-xl border border-dashed border-ice-300">
+            <p class="text-xs text-glacier-700/80 mb-2">Nenhum produto na lista.</p>
+            <button type="button" onclick="switchTab('produtos')" class="text-xs font-bold text-frost-700 underline">
+              Cadastrar produtos agora
+            </button>
+          </div>
+        `;
+        hiddenInput.value = '';
+        return;
+      }
+
+      // Mantém seleção atual ou seleciona o primeiro produto
+      let selectedId = hiddenInput.value;
+      if (!products.some(p => p.id === selectedId)) {
+        selectedId = products[0].id;
+        hiddenInput.value = selectedId;
+      }
+
+      products.forEach(prod => {
+        const isSelected = prod.id === selectedId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => selectQuickProduct(prod.id);
+        btn.className = `p-3 rounded-xl border text-left transition flex items-center gap-2 ${
+          isSelected
+            ? 'bg-frost-50 border-frost-600 ring-1 ring-frost-600 shadow-xs'
+            : 'bg-ice-50 border-ice-200 hover:bg-ice-100'
+        }`;
+
+        btn.innerHTML = `
+          <span class="text-xl leading-none shrink-0">${prod.emoji || '🍦'}</span>
+          <span class="text-xs font-bold text-glacier-900 line-clamp-2 leading-tight">${prod.name}</span>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    function selectQuickProduct(productId) {
+      document.getElementById('selectedProductId').value = productId;
+      renderQuickProductButtons();
+    }
+
+    function adjustQty(delta) {
+      const input = document.getElementById('wasteQty');
+      let current = parseInt(input.value, 10) || 0;
+      current = Math.max(1, current + delta);
+      input.value = current;
+    }
+
+    function setupFormListeners() {
+      // Submissão do formulário de desperdício
+      document.getElementById('wasteForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const productId = document.getElementById('selectedProductId').value;
+        const prod = products.find(p => p.id === productId);
+
+        if (!prod) {
+          showToast('Selecione ou cadastre um produto antes de registrar.', 'error');
+          return;
+        }
+
+        const quantity = parseInt(document.getElementById('wasteQty').value, 10);
+        if (isNaN(quantity) || quantity <= 0) {
+          showToast('Informe uma quantidade maior que zero.', 'error');
+          return;
+        }
+
+        const reason = document.getElementById('wasteReason').value;
+        const shift = document.getElementById('wasteShift').value;
+        const note = document.getElementById('wasteNote').value.trim();
+
+        const newRecord = {
+          id: 'rec_' + Date.now(),
+          productId: prod.id,
+          productName: prod.name,
+          productEmoji: prod.emoji || '🍦',
+          quantity: quantity,
+          reason,
+          shift,
+          note,
+          timestamp: new Date().toISOString(),
+          isDemo: false
+        };
+
+        wasteRecords.unshift(newRecord);
+        saveRecords();
+
+        // Reset parcial mantendo produto/turno para agilizar lançamentos em sequência
+        document.getElementById('wasteQty').value = 1;
+        document.getElementById('wasteNote').value = '';
+
+        refreshDashboard();
+        renderHistoryTable();
+        showToast(`Registrado: ${quantity}x ${prod.name}`, 'success');
+      });
+
+      // Submissão do formulário de novo produto
+      document.getElementById('productForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameInput = document.getElementById('newProdName');
+        const emojiInput = document.getElementById('newProdEmoji');
+        const name = nameInput.value.trim();
+
+        if (!name) {
+          showToast('Digite o nome do produto.', 'error');
+          return;
+        }
+
+        if (products.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+          showToast('Este produto já está cadastrado na lista.', 'info');
+          return;
+        }
+
+        const newProd = {
+          id: 'prod_' + Date.now(),
+          name,
+          emoji: emojiInput.value || '🍦'
+        };
+
+        products.push(newProd);
+        saveProducts();
+
+        nameInput.value = '';
+        selectQuickProduct(newProd.id);
+        renderProductManagementList();
+        showToast(`Produto "${name}" adicionado com sucesso!`, 'success');
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // SEÇÃO 2: GERENCIAMENTO DE PRODUTOS (ADICIONAR / REMOVER / RESTAURAR)
+    // -------------------------------------------------------------------------
+    function renderEmojiPicker() {
+      const grid = document.getElementById('emojiPickerGrid');
+      const hiddenInput = document.getElementById('newProdEmoji');
+      const currentEmoji = hiddenInput.value || '🍦';
+      grid.innerHTML = '';
+
+      AVAILABLE_EMOJIS.forEach(emoji => {
+        const isSelected = emoji === currentEmoji;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => {
+          hiddenInput.value = emoji;
+          renderEmojiPicker();
+        };
+        btn.className = `h-10 rounded-xl border text-lg flex items-center justify-center transition ${
+          isSelected
+            ? 'bg-frost-50 border-frost-600 ring-1 ring-frost-600 shadow-xs'
+            : 'bg-ice-50 border-ice-200 hover:bg-ice-100'
+        }`;
+        btn.textContent = emoji;
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderProductManagementList() {
+      const container = document.getElementById('productListContainer');
+      container.innerHTML = '';
+
+      if (products.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-8 text-center bg-ice-50 rounded-xl border border-dashed border-ice-300">
+            <p class="text-sm text-glacier-700/70 mb-2">Sua lista de produtos está vazia.</p>
+            <p class="text-xs text-glacier-700/50">Use o formulário ao lado para adicionar itens ou restaure os padrões.</p>
+          </div>
+        `;
+        return;
+      }
+
+      products.forEach(prod => {
+        const card = document.createElement('div');
+        card.className = 'flex items-center justify-between p-3.5 rounded-xl bg-ice-50 border border-ice-200 hover:border-frost-500/40 transition';
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-white border border-ice-200 flex items-center justify-center text-xl shrink-0 shadow-2xs">
+              ${prod.emoji || '🍦'}
+            </span>
+            <span class="font-semibold text-sm text-glacier-900 truncate">${prod.name}</span>
+          </div>
+          <button type="button" onclick="promptDeleteProduct('${prod.id}')" title="Remover produto da lista"
+            class="p-2 rounded-lg text-glacier-700/60 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function promptDeleteProduct(prodId) {
+      const prod = products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      openConfirmModal(
+        'Remover Produto',
+        `Deseja remover "${prod.name}" dos botões de lançamento rápido? Os registros já salvos no histórico serão mantidos.`,
+        () => {
+          products = products.filter(p => p.id !== prodId);
+          saveProducts();
+          renderQuickProductButtons();
+          renderProductManagementList();
+          showToast(`"${prod.name}" removido da lista.`, 'info');
+        }
+      );
+    }
+
+    function promptRestoreDefaultProducts() {
+      openConfirmModal(
+        'Restaurar Produtos Padrão',
+        'Isso irá restaurar os produtos iniciais (Casquinha, Cascão, Sundae, Milkshake, Copinho e Calda / Cobertura). Deseja continuar?',
+        () => {
+          products = [...DEFAULT_PRODUCTS];
+          saveProducts();
+          renderQuickProductButtons();
+          renderProductManagementList();
+          showToast('Lista de produtos padrão restaurada!', 'success');
+        }
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // SEÇÃO 3: DASHBOARD (KPIs, GRÁFICOS E ÚLTIMOS LANÇAMENTOS)
+    // -------------------------------------------------------------------------
+    function refreshDashboard() {
+      const filtered = getFilteredRecordsByPeriod();
+
+      // 1. Cálculo dos KPIs
+      const totalItems = filtered.reduce((acc, r) => acc + r.quantity, 0);
+      document.getElementById('kpiTotalItems').textContent = totalItems.toLocaleString('pt-BR');
+
+      const periodNames = {
+        today: 'Registrados hoje',
+        '7days': 'Nos últimos 7 dias',
+        month: 'No mês atual',
+        all: 'Todo o histórico'
+      };
+      document.getElementById('kpiPeriodLabel').textContent = periodNames[currentPeriod];
+
+      // Agrupamento por Produto
+      const byProduct = {};
+      filtered.forEach(r => {
+        if (!byProduct[r.productName]) {
+          byProduct[r.productName] = { qty: 0, emoji: r.productEmoji || '🍦' };
+        }
+        byProduct[r.productName].qty += r.quantity;
+      });
+
+      const sortedProducts = Object.entries(byProduct).sort((a, b) => b[1].qty - a[1].qty);
+      if (sortedProducts.length > 0) {
+        const [topName, topData] = sortedProducts[0];
+        const pctProd = totalItems > 0 ? Math.round((topData.qty / totalItems) * 100) : 0;
+        document.getElementById('kpiTopProduct').textContent = `${topData.emoji} ${topName}`;
+        document.getElementById('kpiTopProductSub').textContent = `${topData.qty} un. (${pctProd}% do total)`;
+      } else {
+        document.getElementById('kpiTopProduct').textContent = '—';
+        document.getElementById('kpiTopProductSub').textContent = 'Sem registros no período';
+      }
+
+      // Agrupamento por Motivo
+      const byReason = {};
+      filtered.forEach(r => {
+        byReason[r.reason] = (byReason[r.reason] || 0) + r.quantity;
+      });
+
+      const sortedReasons = Object.entries(byReason).sort((a, b) => b[1] - a[1]);
+      if (sortedReasons.length > 0) {
+        const [topReason, topReasonQty] = sortedReasons[0];
+        const pct = totalItems > 0 ? Math.round((topReasonQty / totalItems) * 100) : 0;
+        document.getElementById('kpiTopReason').textContent = topReason;
+        document.getElementById('kpiTopReasonSub').textContent = `${topReasonQty} itens (${pct}% do total)`;
+      } else {
+        document.getElementById('kpiTopReason').textContent = '—';
+        document.getElementById('kpiTopReasonSub').textContent = 'Sem registros no período';
+      }
+
+      // Agrupamento por Turno
+      const byShift = {};
+      filtered.forEach(r => {
+        byShift[r.shift] = (byShift[r.shift] || 0) + r.quantity;
+      });
+
+      const sortedShifts = Object.entries(byShift).sort((a, b) => b[1] - a[1]);
+      if (sortedShifts.length > 0) {
+        const [topShift, topShiftQty] = sortedShifts[0];
+        const shiftIcons = { 'Manhã': '☀️', 'Tarde': '🌤️', 'Noite': '🌙' };
+        const pctShift = totalItems > 0 ? Math.round((topShiftQty / totalItems) * 100) : 0;
+        document.getElementById('kpiTopShift').textContent = `${shiftIcons[topShift] || ''} ${topShift}`;
+        document.getElementById('kpiTopShiftSub').textContent = `${topShiftQty} itens (${pctShift}% das perdas)`;
+      } else {
+        document.getElementById('kpiTopShift').textContent = '—';
+        document.getElementById('kpiTopShiftSub').textContent = 'Sem registros no período';
+      }
+
+      // 2. Renderizar Gráficos
+      renderCharts(sortedProducts, sortedReasons);
+
+      // 3. Renderizar Tabela de Últimos Lançamentos (máx 5)
+      renderRecentTable(filtered.slice(0, 5));
+    }
+
+    function renderCharts(sortedProducts, sortedReasons) {
+      // Gráfico de Barras: Quantidade por Produto
+      const prodCanvas = document.getElementById('productChart');
+      const prodEmpty = document.getElementById('productChartEmpty');
+
+      if (productChartInstance) {
+        productChartInstance.destroy();
+      }
+
+      if (sortedProducts.length === 0) {
+        prodCanvas.classList.add('hidden');
+        prodEmpty.classList.remove('hidden');
+      } else {
+        prodCanvas.classList.remove('hidden');
+        prodEmpty.classList.add('hidden');
+
+        const topSlice = sortedProducts.slice(0, 6);
+        productChartInstance = new Chart(prodCanvas, {
+          type: 'bar',
+          data: {
+            labels: topSlice.map(item => item[0]),
+            datasets: [{
+              label: 'Quantidade (un.)',
+              data: topSlice.map(item => item[1].qty),
+              backgroundColor: [
+                '#0891B2', '#06B6D4', '#38BDF8', '#0284C7', '#6366F1', '#8B5CF6'
+              ],
+              borderRadius: 8,
+              maxBarThickness: 38
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => ` Perdidos: ${ctx.raw} un.`
+                }
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                grid: { color: '#F1F5F9' },
+                ticks: {
+                  precision: 0,
+                  font: { size: 11 }
+                }
+              },
+              x: {
+                grid: { display: false },
+                ticks: { font: { size: 11 } }
+              }
+            }
+          }
+        });
+      }
+
+      // Gráfico de Rosca: Motivos
+      const reasonCanvas = document.getElementById('reasonChart');
+      const reasonEmpty = document.getElementById('reasonChartEmpty');
+
+      if (reasonChartInstance) {
+        reasonChartInstance.destroy();
+      }
+
+      if (sortedReasons.length === 0) {
+        reasonCanvas.classList.add('hidden');
+        reasonEmpty.classList.remove('hidden');
+      } else {
+        reasonCanvas.classList.remove('hidden');
+        reasonEmpty.classList.add('hidden');
+
+        reasonChartInstance = new Chart(reasonCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: sortedReasons.map(item => item[0]),
+            datasets: [{
+              data: sortedReasons.map(item => item[1]),
+              backgroundColor: [
+                '#0891B2', '#0EA5E9', '#6366F1', '#F59E0B', '#10B981', '#F43F5E'
+              ],
+              borderWidth: 2,
+              borderColor: '#FFFFFF'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: {
+                  boxWidth: 10,
+                  padding: 10,
+                  font: { size: 11 }
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function renderRecentTable(records) {
+      const tbody = document.getElementById('recentTableBody');
+      tbody.innerHTML = '';
+
+      if (records.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-6 text-center text-xs text-glacier-700/60">
+              Nenhum desperdício registrado neste período.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      records.forEach(rec => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-ice-50 transition';
+        tr.innerHTML = `
+          <td class="py-2.5 pr-3 text-xs text-glacier-700/80 whitespace-nowrap">${formatDateTime(rec.timestamp)}</td>
+          <td class="py-2.5 px-3 font-semibold text-glacier-900 whitespace-nowrap">
+            <span class="mr-1">${rec.productEmoji || '🍦'}</span>${rec.productName}
+          </td>
+          <td class="py-2.5 px-3 text-center">
+            <span class="px-2 py-0.5 rounded-md bg-frost-50 font-bold text-xs text-frost-700">${rec.quantity}</span>
+          </td>
+          <td class="py-2.5 px-3 text-xs text-glacier-700">${rec.reason}</td>
+          <td class="py-2.5 pl-3 text-right text-xs font-medium text-glacier-700 whitespace-nowrap">${rec.shift}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // SEÇÃO 4: HISTÓRICO DETALHADO, EXCLUSÃO E EXPORTAÇÃO CSV
+    // -------------------------------------------------------------------------
+    function populateHistoryProductFilter() {
+      const select = document.getElementById('historyFilterProduct');
+      const currentVal = select.value;
+      const uniqueNames = [...new Set(wasteRecords.map(r => r.productName))];
+
+      select.innerHTML = '<option value="ALL">Todos os produtos</option>';
+      uniqueNames.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        select.appendChild(opt);
+      });
+
+      if (uniqueNames.includes(currentVal)) {
+        select.value = currentVal;
+      }
+    }
+
+    function getFilteredHistoryRecords() {
+      const search = document.getElementById('historySearch').value.toLowerCase().trim();
+      const prodFilter = document.getElementById('historyFilterProduct').value;
+      const reasonFilter = document.getElementById('historyFilterReason').value;
+
+      return wasteRecords.filter(rec => {
+        const matchesProd = prodFilter === 'ALL' || rec.productName === prodFilter;
+        const matchesReason = reasonFilter === 'ALL' || rec.reason === reasonFilter;
+        const matchesSearch = !search ||
+          rec.productName.toLowerCase().includes(search) ||
+          (rec.note && rec.note.toLowerCase().includes(search)) ||
+          rec.shift.toLowerCase().includes(search);
+
+        return matchesProd && matchesReason && matchesSearch;
+      });
+    }
+
+    function renderHistoryTable() {
+      const tbody = document.getElementById('fullHistoryTableBody');
+      const records = getFilteredHistoryRecords();
+      tbody.innerHTML = '';
+
+      let totalQty = 0;
+
+      if (records.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-10 text-center text-sm text-glacier-700/60">
+              Nenhum registro encontrado com os filtros atuais.
+            </td>
+          </tr>
+        `;
+      } else {
+        records.forEach(rec => {
+          totalQty += rec.quantity;
+
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-ice-50 transition';
+          tr.innerHTML = `
+            <td class="py-3 px-3 text-xs text-glacier-700 whitespace-nowrap">${formatFullDateTime(rec.timestamp)}</td>
+            <td class="py-3 px-3 font-semibold text-glacier-900 whitespace-nowrap">
+              <span class="mr-1.5">${rec.productEmoji || '🍦'}</span>${rec.productName}
+              ${rec.isDemo ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-normal">Exemplo</span>' : ''}
+            </td>
+            <td class="py-3 px-3 text-center font-bold text-frost-700">${rec.quantity}</td>
+            <td class="py-3 px-3 text-xs text-glacier-800">${rec.reason}</td>
+            <td class="py-3 px-3 text-xs text-glacier-700 whitespace-nowrap">${rec.shift}</td>
+            <td class="py-3 px-3 text-xs text-glacier-700/80 max-w-xs truncate" title="${rec.note || ''}">${rec.note || '—'}</td>
+            <td class="py-3 px-3 text-center no-print">
+              <button onclick="promptDeleteRecord('${rec.id}')" title="Excluir lançamento" class="p-1.5 rounded-lg text-glacier-700/60 hover:text-rose-600 hover:bg-rose-50 transition">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById('historyFooterQty').textContent = totalQty.toLocaleString('pt-BR');
+    }
+
+    function promptDeleteRecord(id) {
+      openConfirmModal(
+        'Excluir Registro',
+        'Deseja excluir permanentemente este lançamento de desperdício?',
+        () => {
+          wasteRecords = wasteRecords.filter(r => r.id !== id);
+          saveRecords();
+          refreshAllUI();
+          showToast('Registro excluído.', 'info');
+        }
+      );
+    }
+
+    function promptClearDemoData() {
+      openConfirmModal(
+        'Limpar Dados de Exemplo',
+        'Isso removerá apenas os registros fictícios de demonstração, mantendo seus registros reais intactos.',
+        () => {
+          wasteRecords = wasteRecords.filter(r => !r.isDemo);
+          localStorage.setItem(STORAGE_KEYS.DEMO_FLAG, 'false');
+          saveRecords();
+          refreshAllUI();
+          showToast('Dados de exemplo removidos com sucesso!', 'success');
+        }
+      );
+    }
+
+    function promptClearAllHistory() {
+      if (wasteRecords.length === 0) {
+        showToast('O histórico já está vazio.', 'info');
+        return;
+      }
+
+      openConfirmModal(
+        'Limpar Todo o Histórico',
+        'Tem certeza que deseja apagar TODOS os registros de desperdício? Esta ação não pode ser desfeita.',
+        () => {
+          wasteRecords = [];
+          localStorage.setItem(STORAGE_KEYS.DEMO_FLAG, 'false');
+          saveRecords();
+          refreshAllUI();
+          showToast('Todo o histórico foi limpo.', 'info');
+        }
+      );
+    }
+
+    // Exportação CSV (Padrão Brasil com ponto-e-vírgula e BOM UTF-8 para Excel, sem coluna de preço)
+    function exportCSV() {
+      if (wasteRecords.length === 0) {
+        showToast('Não há registros para exportar.', 'error');
+        return;
+      }
+
+      const headers = [
+        'Data e Hora',
+        'Produto',
+        'Quantidade (Unidades)',
+        'Motivo',
+        'Turno',
+        'Observacao'
+      ];
+
+      const rows = wasteRecords.map(rec => [
+        formatFullDateTime(rec.timestamp),
+        `"${rec.productName.replace(/"/g, '""')}"`,
+        rec.quantity,
+        `"${rec.reason.replace(/"/g, '""')}"`,
+        rec.shift,
+        `"${(rec.note || '').replace(/"/g, '""')}"`
+      ]);
+
+      const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(e => e.join(';'))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      const todayStr = new Date().toISOString().slice(0, 10);
+      link.setAttribute('href', url);
+      link.setAttribute('download', `coldwatcher_desperdicio_${todayStr}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast('Relatório CSV exportado com sucesso!', 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // COMPONENTES DE UI CUSTOMIZADOS (TOAST & MODAL DE CONFIRMAÇÃO)
+    // -------------------------------------------------------------------------
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+
+      const styles = {
+        success: 'bg-glacier-900 text-white border-l-4 border-frost-500',
+        error: 'bg-rose-700 text-white border-l-4 border-white',
+        info: 'bg-glacier-800 text-white border-l-4 border-sky-400'
+      };
+
+      const icons = {
+        success: 'fa-circle-check text-frost-500',
+        error: 'fa-circle-exclamation text-white',
+        info: 'fa-circle-info text-sky-300'
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+      toast.innerHTML = `
+        <i class="fa-solid ${icons[type] || icons.info} text-base"></i>
+        <span>${message}</span>
+      `;
+
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      const modal = document.getElementById('confirmModal');
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+
+      const okBtn = document.getElementById('confirmOkBtn');
+      const cancelBtn = document.getElementById('confirmCancelBtn');
+
+      const close = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      okBtn.onclick = () => {
+        close();
+        onConfirm();
+      };
+
+      cancelBtn.onclick = close;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  </script>
+</body>
+</html>
