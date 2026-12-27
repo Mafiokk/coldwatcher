@@ -1,9 +1,8 @@
-```html
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ColdWatcher — Gestão de Desperdício para Sorveteria</title>
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -105,6 +104,10 @@
         object-fit: contain !important;
         margin: 0 auto !important;
       }
+      img.print-chart-img:not([src]),
+      img.print-chart-img[src=""] {
+        display: none !important;
+      }
     }
 
     img.print-chart-img {
@@ -154,6 +157,77 @@
     </div>
   </div>
 
+  <!-- Modal de Login por PIN de Funcionário -->
+  <div id="loginModal" class="fixed inset-0 bg-glacier-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-ice-200">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-frost-500 to-sky-700 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i class="fa-solid fa-user-check text-lg"></i>
+        </div>
+        <div>
+          <h3 class="font-display font-bold text-lg text-glacier-900">Quem está no turno?</h3>
+          <p class="text-xs text-glacier-700/80">Selecione seu nome e digite seu PIN</p>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label for="loginEmployeeSelect" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
+            Funcionário
+          </label>
+          <select id="loginEmployeeSelect"
+            class="w-full h-11 px-3.5 bg-ice-50 border border-ice-300 rounded-xl text-sm font-semibold text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500">
+          </select>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-center gap-3 py-2" id="pinDotsContainer"></div>
+          <div class="grid grid-cols-3 gap-2 mt-2" id="pinKeypadGrid"></div>
+        </div>
+
+        <div class="flex gap-2.5 pt-1">
+          <button type="button" id="loginCancelBtn" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-glacier-700 bg-ice-100 hover:bg-ice-200 transition">
+            Fechar
+          </button>
+          <button type="button" id="loginConfirmBtn" class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-frost-600 hover:bg-frost-700 transition shadow-sm">
+            Entrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de PIN da Gerência (para ações protegidas Nível 1) -->
+  <div id="managerModal" class="fixed inset-0 bg-glacier-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-ice-200">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-shield-halved text-lg"></i>
+        </div>
+        <div>
+          <h3 class="font-display font-bold text-base text-glacier-900">Autorização da Gerência</h3>
+          <p class="text-xs text-glacier-700/80">Digite o PIN de 4 dígitos de um gerente</p>
+        </div>
+      </div>
+
+      <div class="space-y-4 mt-4">
+        <select id="managerSelect"
+          class="w-full h-10 px-3 bg-ice-50 border border-ice-300 rounded-xl text-sm font-medium text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500">
+        </select>
+        <input type="password" id="managerPinInput" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="••••"
+          class="w-full h-12 text-center tracking-[0.5em] font-display font-bold text-xl bg-ice-50 border border-ice-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-frost-500 text-glacier-900" />
+        <div class="flex gap-2.5">
+          <button type="button" id="managerCancelBtn" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-glacier-700 bg-ice-100 hover:bg-ice-200 transition">
+            Cancelar
+          </button>
+          <button type="button" id="managerConfirmBtn" class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-frost-600 hover:bg-frost-700 transition shadow-sm">
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Cabeçalho / Barra de Navegação -->
   <header class="bg-white border-b border-ice-200 sticky top-0 z-30 shadow-xs">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -164,38 +238,54 @@
             <i class="fa-solid fa-snowflake text-xl"></i>
           </div>
           <div>
-            <h1 class="font-display font-extrabold text-xl tracking-tight text-glacier-900 leading-none">
-              Cold<span class="text-frost-600">Watcher</span>
-            </h1>
+            <div class="flex items-center gap-2">
+              <h1 class="font-display font-extrabold text-xl tracking-tight text-glacier-900 leading-none">
+                Cold<span class="text-frost-600">Watcher</span>
+              </h1>
+              <span id="syncStatusPill" class="no-print text-[10px] font-bold px-2 py-0.5 rounded-full bg-frost-50 text-frost-700 border border-frost-100">
+                Conectando...
+              </span>
+            </div>
             <p class="text-xs text-glacier-700/80 mt-0.5">Controle de Desperdício & Perdas</p>
           </div>
         </div>
 
-        <!-- Navegação Principal (3 Abas) -->
-        <nav class="flex items-center bg-ice-100 p-1 rounded-xl border border-ice-200 no-print order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-start">
-          <button onclick="switchTab('operacao')" id="tab-operacao" class="tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-white text-frost-700 shadow-xs">
+        <!-- Navegação Principal (4 Abas) -->
+        <nav class="flex items-center bg-ice-100 p-1 rounded-xl border border-ice-200 no-print order-3 lg:order-2 w-full lg:w-auto justify-between lg:justify-start">
+          <button onclick="switchTab('operacao')" id="tab-operacao" class="tab-btn flex-1 lg:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 bg-white text-frost-700 shadow-xs">
             <i class="fa-solid fa-cash-register"></i>
             <span>Balcão</span>
           </button>
-          <button onclick="switchTab('produtos')" id="tab-produtos" class="tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-glacier-700 hover:text-glacier-900">
+          <button onclick="switchTab('produtos')" id="tab-produtos" class="tab-btn flex-1 lg:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-glacier-700 hover:text-glacier-900">
             <i class="fa-solid fa-ice-cream"></i>
             <span>Produtos</span>
           </button>
-          <button onclick="switchTab('historico')" id="tab-historico" class="tab-btn flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-glacier-700 hover:text-glacier-900">
+          <button onclick="switchTab('historico')" id="tab-historico" class="tab-btn flex-1 lg:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-glacier-700 hover:text-glacier-900">
             <i class="fa-solid fa-clock-rotate-left"></i>
             <span>Histórico</span>
+          </button>
+          <button onclick="switchTab('equipe')" id="tab-equipe" class="tab-btn flex-1 lg:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 text-glacier-700 hover:text-glacier-900">
+            <i class="fa-solid fa-users"></i>
+            <span>Equipe</span>
           </button>
         </nav>
 
         <!-- Ações Rápidas Header -->
-        <div class="flex items-center gap-2 no-print order-2 sm:order-3">
+        <div class="flex items-center gap-2 no-print order-2 lg:order-3">
+          <button onclick="openLoginModal()" id="activeUserBtn" title="Trocar funcionário no turno" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-frost-50 text-frost-700 border border-frost-100 hover:bg-frost-100 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-user"></i>
+            <span id="activeUserLabel">Entrar</span>
+          </button>
+          <button onclick="syncFromSupabase(true)" title="Sincronizar com banco da equipe" class="px-2.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-ice-100 text-glacier-700 border border-ice-200 hover:bg-ice-200 transition flex items-center gap-1.5">
+            <i id="syncIcon" class="fa-solid fa-arrows-rotate"></i>
+          </button>
           <button onclick="exportCSV()" title="Exportar planilha Excel (CSV)" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-mint-50 text-mint-600 border border-mint-100 hover:bg-mint-100 transition flex items-center gap-1.5">
             <i class="fa-solid fa-file-excel"></i>
-            <span class="hidden md:inline">Exportar CSV</span>
+            <span class="hidden xl:inline">CSV</span>
           </button>
-          <button onclick="window.print()" title="Imprimir ou Salvar PDF" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-ice-100 text-glacier-800 border border-ice-200 hover:bg-ice-200 transition flex items-center gap-1.5">
+          <button onclick="triggerPrintPDF()" title="Imprimir ou Salvar PDF" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-ice-100 text-glacier-800 border border-ice-200 hover:bg-ice-200 transition flex items-center gap-1.5">
             <i class="fa-solid fa-print"></i>
-            <span class="hidden md:inline">PDF / Imprimir</span>
+            <span class="hidden xl:inline">PDF</span>
           </button>
         </div>
       </div>
@@ -210,7 +300,7 @@
     <!-- ===================================================================== -->
     <section id="view-operacao" class="space-y-6">
 
-      <!-- Barra de Filtro de Período + Banner de Dados de Exemplo -->
+      <!-- Barra de Filtro de Período + Operador Ativo -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-ice-200 shadow-xs">
         <div class="flex flex-wrap items-center gap-2 no-print">
           <span class="text-xs font-bold uppercase tracking-wider text-glacier-700/70 mr-1">
@@ -222,10 +312,10 @@
           <button onclick="setPeriodFilter('all')" data-period="all" class="period-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-ice-100 text-glacier-700 hover:bg-ice-200 transition">Todo o histórico</button>
         </div>
 
-        <div id="demoBanner" class="flex items-center justify-between sm:justify-end gap-3 bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-xl text-xs text-sky-900 no-print">
-          <span><i class="fa-solid fa-sparkles text-sky-600 mr-1"></i> Dados de exemplo ativos</span>
-          <button onclick="promptClearDemoData()" class="font-bold underline hover:text-rose-600 transition">
-            Limpar exemplos
+        <div class="flex items-center justify-between sm:justify-end gap-3 bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-xl text-xs text-sky-900 no-print">
+          <span><i class="fa-solid fa-id-badge text-sky-600 mr-1"></i> Operador: <strong id="bannerOperatorName">Não identificado</strong></span>
+          <button onclick="openLoginModal()" class="font-bold underline hover:text-frost-700 transition">
+            Trocar
           </button>
         </div>
       </div>
@@ -319,7 +409,7 @@
                 <button type="button" onclick="adjustQty(-1)" class="w-11 h-11 rounded-xl bg-ice-100 hover:bg-ice-200 active:scale-95 text-glacier-900 font-bold text-base transition flex items-center justify-center border border-ice-200 shrink-0">
                   -1
                 </button>
-                <input type="number" id="wasteQty" min="1" max="9999" value="1" required
+                <input type="number" id="wasteQty" min="1" max="500" value="1" required
                   class="w-full min-w-[60px] h-11 text-center font-display font-bold text-xl bg-ice-50 border border-ice-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-frost-500 text-glacier-900" />
                 <button type="button" onclick="adjustQty(1)" class="w-11 h-11 rounded-xl bg-ice-100 hover:bg-ice-200 active:scale-95 text-glacier-900 font-bold text-sm transition flex items-center justify-center border border-ice-200 shrink-0">
                   +1
@@ -364,15 +454,15 @@
               </div>
               <div>
                 <label for="wasteNote" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
-                  Observação / Resp.
+                  Observação
                 </label>
-                <input type="text" id="wasteNote" placeholder="Ex: Caixa amassada (Ana)"
+                <input type="text" id="wasteNote" placeholder="Ex: Caixa amassada"
                   class="w-full h-10 px-3 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 placeholder-glacier-700/40 focus:outline-none focus:ring-2 focus:ring-frost-500" />
               </div>
             </div>
 
             <!-- Botão Salvar -->
-            <button type="submit"
+            <button type="submit" id="submitWasteBtn"
               class="w-full py-3.5 px-5 rounded-xl bg-frost-600 hover:bg-frost-700 active:scale-[0.99] text-white font-display font-bold text-base shadow-md shadow-frost-600/20 transition flex items-center justify-center gap-2">
               <i class="fa-solid fa-check-circle"></i>
               <span>Registrar Desperdício</span>
@@ -432,6 +522,7 @@
                     <th class="py-2 px-3">Produto</th>
                     <th class="py-2 px-3 text-center">Qtd</th>
                     <th class="py-2 px-3">Motivo</th>
+                    <th class="py-2 px-3">Resp.</th>
                     <th class="py-2 pl-3 text-right">Turno</th>
                   </tr>
                 </thead>
@@ -461,7 +552,7 @@
             <h2 class="font-display font-bold text-lg text-glacier-900">Novo Produto</h2>
           </div>
           <p class="text-xs text-glacier-700/80 mb-5">
-            Adicione itens ao painel rápido do balcão. Nenhuma informação de preço é necessária.
+            Adicione itens ao painel rápido do balcão. Nenhuma informação de preço é necessária (requer PIN da gerência).
           </p>
 
           <form id="productForm" class="space-y-4">
@@ -498,8 +589,8 @@
               <h2 class="font-display font-bold text-lg text-glacier-900">Produtos Ativos no Balcão</h2>
               <p class="text-xs text-glacier-700/70">Remover um produto tira ele dos botões rápidos, mas preserva o histórico antigo.</p>
             </div>
-            <button type="button" onclick="promptRestoreDefaultProducts()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-ice-100 text-glacier-700 hover:bg-ice-200 border border-ice-200 transition flex items-center gap-1.5">
-              <i class="fa-solid fa-rotate-left"></i> Restaurar Padrões
+            <button type="button" onclick="syncFromSupabase(true)" class="px-3 py-2 rounded-xl text-xs font-semibold bg-ice-100 text-glacier-700 hover:bg-ice-200 border border-ice-200 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-arrows-rotate"></i> Atualizar Lista
             </button>
           </div>
 
@@ -519,27 +610,24 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h2 class="font-display font-bold text-lg text-glacier-900">Histórico Completo de Desperdícios</h2>
-            <p class="text-xs text-glacier-700/70">Filtre registros, audite perdas por turno ou exporte relatórios.</p>
+            <p class="text-xs text-glacier-700/70">Filtre registros, audite perdas por responsável ou exporte relatórios.</p>
           </div>
 
           <div class="flex flex-wrap items-center gap-2 no-print">
             <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-mint-600 text-white hover:bg-green-700 transition flex items-center gap-1.5 shadow-xs">
               <i class="fa-solid fa-file-csv"></i> Baixar Excel (CSV)
             </button>
-            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-glacier-800 text-white hover:bg-glacier-900 transition flex items-center gap-1.5 shadow-xs">
+            <button onclick="triggerPrintPDF()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-glacier-800 text-white hover:bg-glacier-900 transition flex items-center gap-1.5 shadow-xs">
               <i class="fa-solid fa-file-pdf"></i> Imprimir / PDF
-            </button>
-            <button onclick="promptClearAllHistory()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition flex items-center gap-1.5">
-              <i class="fa-solid fa-trash"></i> Limpar Histórico
             </button>
           </div>
         </div>
 
         <!-- Barra de Busca e Filtros -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 no-print">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 no-print">
           <div class="relative">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-glacier-700/40 text-sm"></i>
-            <input type="text" id="historySearch" oninput="renderHistoryTable()" placeholder="Buscar produto ou observação..."
+            <input type="text" id="historySearch" oninput="renderHistoryTable()" placeholder="Buscar produto, obs. ou resp..."
               class="w-full h-10 pl-9 pr-3 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500" />
           </div>
 
@@ -558,6 +646,11 @@
             <option value="Vencido / Qualidade">Vencido / Qualidade</option>
             <option value="Outro">Outro</option>
           </select>
+
+          <select id="historyFilterEmployee" onchange="renderHistoryTable()"
+            class="h-10 px-3 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500">
+            <option value="ALL">Todos os funcionários</option>
+          </select>
         </div>
 
         <!-- Tabela Detalhada -->
@@ -570,6 +663,7 @@
                 <th class="py-3 px-3 text-center">Qtd</th>
                 <th class="py-3 px-3">Motivo</th>
                 <th class="py-3 px-3">Turno</th>
+                <th class="py-3 px-3">Responsável</th>
                 <th class="py-3 px-3">Observação</th>
                 <th class="py-3 px-3 text-center rounded-tr-xl no-print">Ação</th>
               </tr>
@@ -581,7 +675,7 @@
               <tr class="bg-ice-100 font-bold text-glacier-900 border-t-2 border-ice-200">
                 <td colspan="2" class="py-3 px-3 text-xs uppercase">Total Filtrado (Unidades)</td>
                 <td id="historyFooterQty" class="py-3 px-3 text-center text-frost-700 text-base">0</td>
-                <td colspan="3"></td>
+                <td colspan="4"></td>
                 <td class="no-print"></td>
               </tr>
             </tfoot>
@@ -590,83 +684,335 @@
       </div>
     </section>
 
+    <!-- ===================================================================== -->
+    <!-- ABA 4: EQUIPE E ACESSO POR PIN (NÍVEL 1 DE SEGURANÇA)                 -->
+    <!-- ===================================================================== -->
+    <section id="view-equipe" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Cadastrar Funcionário (5 colunas) -->
+        <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-ice-200 shadow-xs">
+          <div class="flex items-center gap-2.5 mb-2">
+            <span class="w-8 h-8 rounded-lg bg-frost-600 text-white flex items-center justify-center text-sm">
+              <i class="fa-solid fa-user-plus"></i>
+            </span>
+            <h2 class="font-display font-bold text-lg text-glacier-900">Novo Funcionário</h2>
+          </div>
+          <p class="text-xs text-glacier-700/80 mb-5">
+            Cadastre cada membro da equipe com um PIN individual de 4 dígitos (requer PIN da gerência).
+          </p>
+
+          <form id="employeeForm" class="space-y-4">
+            <div>
+              <label for="newEmpName" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
+                Nome do Funcionário
+              </label>
+              <input type="text" id="newEmpName" required placeholder="Ex: Ana Paula, Lucas..."
+                class="w-full h-11 px-3.5 bg-ice-50 border border-ice-300 rounded-xl text-sm text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="newEmpPin" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
+                  PIN (4 dígitos)
+                </label>
+                <input type="password" id="newEmpPin" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="0000"
+                  class="w-full h-11 px-3.5 text-center tracking-widest font-display font-bold bg-ice-50 border border-ice-300 rounded-xl text-base text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500" />
+              </div>
+              <div>
+                <label for="newEmpRole" class="block text-xs font-bold uppercase tracking-wider text-glacier-700 mb-1.5">
+                  Cargo
+                </label>
+                <select id="newEmpRole"
+                  class="w-full h-11 px-3 bg-ice-50 border border-ice-300 rounded-xl text-sm font-medium text-glacier-900 focus:outline-none focus:ring-2 focus:ring-frost-500">
+                  <option value="atendente">Atendente</option>
+                  <option value="gerente">Gerente</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit"
+              class="w-full py-3 px-4 rounded-xl bg-frost-600 hover:bg-frost-700 text-white font-display font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm">
+              <i class="fa-solid fa-user-check"></i>
+              <span>Cadastrar Funcionário</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Lista de Equipe Ativa (7 colunas) -->
+        <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-ice-200 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display font-bold text-lg text-glacier-900">Equipe Ativa no Sistema</h2>
+              <p class="text-xs text-glacier-700/70">Os PINs ficam criptografados no servidor (Nível 1) e nunca são expostos no navegador.</p>
+            </div>
+          </div>
+
+          <div id="employeeListContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <!-- Cards da equipe preenchidos via JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
   </main>
 
   <!-- Rodapé -->
   <footer class="bg-white border-t border-ice-200 py-4 mt-8 no-print">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-glacier-700/70 gap-2">
-      <p><strong>ColdWatcher</strong> — Controle Inteligente de Desperdício para Sorveterias</p>
-      <p><i class="fa-solid fa-database mr-1 text-frost-600"></i> Dados salvos localmente no navegador</p>
+      <p><strong>ColdWatcher</strong> — Controle Inteligente de Desperdício - Feito por Julio Barros</p>
+      <p><i class="fa-solid fa-cloud mr-1 text-frost-600"></i>  • Proteção Nível 1</p>
     </div>
   </footer>
 
   <!-- ======================================================================= -->
-  <!-- JAVASCRIPT: LÓGICA DO SISTEMA, PRODUTOS, GRÁFICOS E EXPORTAÇÃO          -->
+  <!-- JAVASCRIPT: LÓGICA DO SISTEMA, SUPABASE RPC, PRODUTOS E GRÁFICOS        -->
   <!-- ======================================================================= -->
   <script>
-    // Chaves de armazenamento no localStorage
+    // =========================================================================
+    // CONFIGURAÇÃO DO SUPABASE (Preencha com a URL base e a Publishable Key)
+    // =========================================================================
+    const SUPABASE_URL = 'https://ykilqhufylabmvytbpme.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_nE9gVuWkJY9DdGf1htUVUA_lTV__R4G';
+
+    // Sanitiza a URL para evitar duplicação de /rest/v1
+    const BASE_SUPABASE_URL = SUPABASE_URL.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '');
+
+    // Chaves de cache local (fallback offline e sessão do operador)
     const STORAGE_KEYS = {
-      PRODUCTS: 'coldwatcher_products_v1',
-      RECORDS: 'coldwatcher_records_v1',
-      DEMO_FLAG: 'coldwatcher_has_demo_v1'
+      USER: 'coldwatcher_active_user_v2',
+      PRODUCTS: 'coldwatcher_products_v2',
+      RECORDS: 'coldwatcher_records_v2',
+      EMPLOYEES: 'coldwatcher_employees_v2'
     };
 
-    // Emojis disponíveis no seletor rápido
+    const memFallback = new Map();
+    const safeStorage = {
+      get(key) {
+        try { return localStorage.getItem(key); } catch { return memFallback.get(key) || null; }
+      },
+      set(key, val) {
+        try { localStorage.setItem(key, val); } catch { memFallback.set(key, val); }
+      }
+    };
+
     const AVAILABLE_EMOJIS = ['🍦', '🧇', '🍨', '🥤', '🥣', '🍫', '🍓', '🧊', '📦'];
 
-    // Catálogo inicial padrão (sem preços)
-    const DEFAULT_PRODUCTS = [
-      { id: 'prod_1', name: 'Casquinha', emoji: '🍦' },
-      { id: 'prod_2', name: 'Cascão', emoji: '🧇' },
-      { id: 'prod_3', name: 'Sundae', emoji: '🍨' },
-      { id: 'prod_4', name: 'Milkshake', emoji: '🥤' },
-      { id: 'prod_5', name: 'Copinho', emoji: '🥣' },
-      { id: 'prod_6', name: 'Calda / Cobertura', emoji: '🍫' }
-    ];
-
     // Estado da Aplicação
+    let activeUser = null;
+    let employees = [];
     let products = [];
     let wasteRecords = [];
-    let currentPeriod = 'today'; // 'today' | '7days' | 'month' | 'all'
+    let currentPeriod = 'today';
     let productChartInstance = null;
     let reasonChartInstance = null;
+    let pinBuffer = '';
+    let pendingManagerCallback = null;
 
     // -------------------------------------------------------------------------
-    // INICIALIZAÇÃO E PERSISTÊNCIA
+    // CAMADA DE REDE SUPABASE (REST + RPC NÍVEL 1)
     // -------------------------------------------------------------------------
-    document.addEventListener('DOMContentLoaded', () => {
-      loadData();
+    function isSupabaseConfigured() {
+      return BASE_SUPABASE_URL.startsWith('https://') &&
+             SUPABASE_ANON_KEY &&
+             !SUPABASE_ANON_KEY.includes('SUA_CHAVE');
+    }
+
+    async function callRpc(fnName, params = {}) {
+      const res = await fetch(`${BASE_SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        },
+        body: JSON.stringify(params)
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.message || data?.hint || `Erro na operação (${fnName})`);
+      }
+      return data;
+    }
+
+    async function restSelect(table, query = '') {
+      const res = await fetch(`${BASE_SUPABASE_URL}/rest/v1/${table}${query}`, {
+        headers: {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+        }
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.message || `Erro ao ler ${table}`);
+      }
+      return data || [];
+    }
+
+    async function restInsert(table, payload) {
+      const res = await fetch(`${BASE_SUPABASE_URL}/rest/v1/${table}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Prefer': 'return=representation'
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.message || `Erro ao gravar em ${table}`);
+      }
+      return data;
+    }
+
+    function updateSyncPill(label, state = 'ok') {
+      const pill = document.getElementById('syncStatusPill');
+      if (!pill) return;
+      pill.textContent = label;
+      pill.className = 'no-print text-[10px] font-bold px-2 py-0.5 rounded-full border ';
+      if (state === 'ok') {
+        pill.className += 'bg-mint-50 text-mint-600 border-mint-100';
+      } else if (state === 'warn') {
+        pill.className += 'bg-amber-50 text-amber-700 border-amber-200';
+      } else {
+        pill.className += 'bg-rose-50 text-rose-600 border-rose-200';
+      }
+    }
+
+    async function syncFromSupabase(showFeedback = false) {
+      const icon = document.getElementById('syncIcon');
+      if (icon) icon.classList.add('fa-spin');
+
+      if (!isSupabaseConfigured()) {
+        updateSyncPill('Configure a chave API', 'warn');
+        if (icon) icon.classList.remove('fa-spin');
+        refreshAllUI();
+        return;
+      }
+
+      try {
+        const [empList, prodList, logList] = await Promise.all([
+          callRpc('list_active_employees'),
+          restSelect('products', '?select=id,name,emoji&order=name.asc'),
+          restSelect('waste_logs', '?select=id,product_id,product_name,product_emoji,quantity,reason,shift,note,employee_id,employee_name,created_at&order=created_at.desc&limit=500')
+        ]);
+
+        employees = empList || [];
+        products = prodList || [];
+        wasteRecords = (logList || []).map(r => ({
+          id: r.id,
+          productId: r.product_id,
+          productName: r.product_name,
+          productEmoji: r.product_emoji || '🍦',
+          quantity: Number(r.quantity) || 1,
+          reason: r.reason,
+          shift: r.shift,
+          note: r.note || '',
+          employeeId: r.employee_id,
+          employeeName: r.employee_name || 'Não identificado',
+          timestamp: r.created_at
+        }));
+
+        safeStorage.set(STORAGE_KEYS.EMPLOYEES, JSON.stringify(employees));
+        safeStorage.set(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+        safeStorage.set(STORAGE_KEYS.RECORDS, JSON.stringify(wasteRecords));
+
+        // Valida se o operador salvo ainda está ativo
+        if (activeUser && !employees.some(e => e.id === activeUser.id)) {
+          activeUser = null;
+          safeStorage.set(STORAGE_KEYS.USER, '');
+        }
+
+        updateSyncPill('Online', 'ok');
+        if (showFeedback) showToast('Dados sincronizados com sucesso!', 'success');
+      } catch (err) {
+        console.error('Erro na sincronização:', err);
+        updateSyncPill('Offline / Erro API', 'err');
+        if (showFeedback) showToast(err.message || 'Falha ao sincronizar com Supabase.', 'error');
+      } finally {
+        if (icon) icon.classList.remove('fa-spin');
+        refreshAllUI();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // INICIALIZAÇÃO
+    // -------------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', async () => {
+      loadCachedData();
       autoSelectShift();
       renderEmojiPicker();
+      setupPinKeypad();
       setupFormListeners();
       setupPrintHandlers();
       refreshAllUI();
+
+      await syncFromSupabase(false);
+      if (!activeUser) {
+        openLoginModal();
+      }
     });
+
+    function loadCachedData() {
+      try {
+        const u = safeStorage.get(STORAGE_KEYS.USER);
+        if (u) activeUser = JSON.parse(u);
+        const e = safeStorage.get(STORAGE_KEYS.EMPLOYEES);
+        if (e) employees = JSON.parse(e);
+        const p = safeStorage.get(STORAGE_KEYS.PRODUCTS);
+        if (p) products = JSON.parse(p);
+        const r = safeStorage.get(STORAGE_KEYS.RECORDS);
+        if (r) wasteRecords = JSON.parse(r);
+      } catch (err) {
+        console.error('Erro ao ler cache local:', err);
+      }
+    }
+
+    function autoSelectShift() {
+      const hour = new Date().getHours();
+      const shiftSelect = document.getElementById('wasteShift');
+      if (hour >= 6 && hour < 12) shiftSelect.value = 'Manhã';
+      else if (hour >= 12 && hour < 18) shiftSelect.value = 'Tarde';
+      else shiftSelect.value = 'Noite';
+    }
+
+    // -------------------------------------------------------------------------
+    // IMPRESSÃO / PDF SEM SOBREPOSIÇÃO (COMPATÍVEL COM iOS E DESKTOP)
+    // -------------------------------------------------------------------------
+    function captureChartToImg(chart, imgId) {
+      const img = document.getElementById(imgId);
+      if (!img) return Promise.resolve();
+
+      if (chart && chart.canvas) {
+        try {
+          chart.resize();
+          chart.update('none');
+          const dataUrl = chart.toBase64Image('image/png', 1);
+          if (dataUrl && dataUrl.startsWith('data:image/png')) {
+            img.src = dataUrl;
+            return img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+          }
+        } catch (_) {
+          try {
+            const fallbackUrl = chart.canvas.toDataURL('image/png');
+            if (fallbackUrl) {
+              img.src = fallbackUrl;
+              return img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+            }
+          } catch (_) {}
+        }
+      }
+      img.removeAttribute('src');
+      return Promise.resolve();
+    }
 
     function setupPrintHandlers() {
       const preparePrintCharts = () => {
-        const pairs = [
-          { chart: productChartInstance, imgId: 'productChartPrintImg' },
-          { chart: reasonChartInstance, imgId: 'reasonChartPrintImg' }
-        ];
-        pairs.forEach(({ chart, imgId }) => {
-          const img = document.getElementById(imgId);
-          if (!img) return;
-          if (chart && chart.canvas) {
-            try {
-              chart.resize();
-              img.src = chart.toBase64Image('image/png', 1);
-              img.classList.remove('hidden');
-            } catch (e) {
-              try {
-                img.src = chart.canvas.toDataURL('image/png');
-                img.classList.remove('hidden');
-              } catch (_) {}
-            }
-          } else {
-            img.removeAttribute('src');
-          }
-        });
+        captureChartToImg(productChartInstance, 'productChartPrintImg');
+        captureChartToImg(reasonChartInstance, 'reasonChartPrintImg');
       };
 
       const restorePrintCharts = () => {
@@ -682,118 +1028,191 @@
       window.addEventListener('afterprint', restorePrintCharts);
 
       if (window.matchMedia) {
-        const mediaQueryList = window.matchMedia('print');
+        const mql = window.matchMedia('print');
         const onChange = (e) => (e.matches ? preparePrintCharts() : restorePrintCharts());
-        if (mediaQueryList.addEventListener) {
-          mediaQueryList.addEventListener('change', onChange);
-        } else if (mediaQueryList.addListener) {
-          mediaQueryList.addListener(onChange);
-        }
+        if (mql.addEventListener) mql.addEventListener('change', onChange);
+        else if (mql.addListener) mql.addListener(onChange);
       }
     }
 
-    function triggerPrintPDF() {
-      if (productChartInstance) productChartInstance.resize();
-      if (reasonChartInstance) reasonChartInstance.resize();
-      const pairs = [
-        { chart: productChartInstance, imgId: 'productChartPrintImg' },
-        { chart: reasonChartInstance, imgId: 'reasonChartPrintImg' }
-      ];
-      pairs.forEach(({ chart, imgId }) => {
-        const img = document.getElementById(imgId);
-        if (img && chart && chart.canvas) {
-          img.src = chart.toBase64Image('image/png', 1);
-        }
+    async function triggerPrintPDF() {
+      await Promise.all([
+        captureChartToImg(productChartInstance, 'productChartPrintImg'),
+        captureChartToImg(reasonChartInstance, 'reasonChartPrintImg')
+      ]);
+      requestAnimationFrame(() => {
+        setTimeout(() => window.print(), 80);
       });
-      window.print();
     }
 
-        if (savedRecords) {
-          wasteRecords = JSON.parse(savedRecords);
-        } else {
-          // Gera dados de exemplo apenas na primeira vez que o localStorage estiver vazio
-          wasteRecords = generateInitialDemoRecords();
-          localStorage.setItem(STORAGE_KEYS.DEMO_FLAG, 'true');
-          saveRecords();
+    // -------------------------------------------------------------------------
+    // LOGIN DE FUNCIONÁRIO (TECLADO NUMÉRICO DE PIN)
+    // -------------------------------------------------------------------------
+    function setupPinKeypad() {
+      const grid = document.getElementById('pinKeypadGrid');
+      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Limpar', '0', '⌫'];
+      grid.innerHTML = '';
+
+      keys.forEach(k => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'h-12 rounded-xl bg-ice-50 hover:bg-ice-200 active:scale-95 border border-ice-200 font-display font-bold text-base text-glacier-900 transition';
+        btn.textContent = k;
+        btn.onclick = () => {
+          if (k === 'Limpar') pinBuffer = '';
+          else if (k === '⌫') pinBuffer = pinBuffer.slice(0, -1);
+          else if (pinBuffer.length < 4) pinBuffer += k;
+          renderPinDots();
+        };
+        grid.appendChild(btn);
+      });
+
+      document.getElementById('loginCancelBtn').onclick = closeLoginModal;
+      document.getElementById('loginConfirmBtn').onclick = submitEmployeeLogin;
+    }
+
+    function renderPinDots() {
+      const container = document.getElementById('pinDotsContainer');
+      container.innerHTML = [0, 1, 2, 3].map(i => `
+        <span class="w-4 h-4 rounded-full border-2 transition ${
+          i < pinBuffer.length ? 'bg-frost-600 border-frost-600 scale-110' : 'border-ice-300 bg-ice-50'
+        }"></span>
+      `).join('');
+    }
+
+    function openLoginModal() {
+      const select = document.getElementById('loginEmployeeSelect');
+      if (employees.length === 0) {
+        select.innerHTML = '<option value="">Nenhum funcionário carregado</option>';
+      } else {
+        select.innerHTML = employees.map(e => `
+          <option value="${e.id}">${e.name} (${e.role === 'gerente' ? 'Gerente' : 'Atendente'})</option>
+        `).join('');
+        if (activeUser && employees.some(e => e.id === activeUser.id)) {
+          select.value = activeUser.id;
         }
+      }
+      pinBuffer = '';
+      renderPinDots();
+      const modal = document.getElementById('loginModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeLoginModal() {
+      const modal = document.getElementById('loginModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function submitEmployeeLogin() {
+      const empId = document.getElementById('loginEmployeeSelect').value;
+      if (!empId) {
+        showToast('Selecione um funcionário primeiro.', 'error');
+        return;
+      }
+      if (pinBuffer.length !== 4) {
+        showToast('Digite os 4 dígitos do PIN.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('loginConfirmBtn');
+      btn.disabled = true;
+      btn.textContent = 'Validando...';
+
+      try {
+        const rows = await callRpc('login_employee', {
+          p_employee_id: empId,
+          p_pin: pinBuffer
+        });
+        const logged = Array.isArray(rows) ? rows[0] : rows;
+        if (!logged || !logged.id) {
+          throw new Error('PIN inválido.');
+        }
+
+        activeUser = { id: logged.id, name: logged.name, role: logged.role };
+        safeStorage.set(STORAGE_KEYS.USER, JSON.stringify(activeUser));
+        closeLoginModal();
+        updateActiveUserUI();
+        showToast(`Turno iniciado: ${activeUser.name}`, 'success');
       } catch (err) {
-        console.error('Erro ao carregar dados do localStorage:', err);
-        products = [...DEFAULT_PRODUCTS];
-        wasteRecords = [];
+        pinBuffer = '';
+        renderPinDots();
+        showToast(err.message || 'PIN incorreto.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Entrar';
       }
     }
 
-    function generateInitialDemoRecords() {
-      const now = new Date();
-      const minutesAgo = (mins) => new Date(now.getTime() - mins * 60000).toISOString();
-
-      return [
-        {
-          id: 'demo_1',
-          productId: 'prod_1',
-          productName: 'Casquinha',
-          productEmoji: '🍦',
-          quantity: 6,
-          reason: 'Quebrado / Danificado',
-          shift: 'Manhã',
-          note: 'Pacote aberto veio com bordas quebradas',
-          timestamp: minutesAgo(140),
-          isDemo: true
-        },
-        {
-          id: 'demo_2',
-          productId: 'prod_3',
-          productName: 'Sundae',
-          productEmoji: '🍨',
-          quantity: 2,
-          reason: 'Erro no preparo',
-          shift: 'Tarde',
-          note: 'Cliente pediu morango e saiu chocolate',
-          timestamp: minutesAgo(85),
-          isDemo: true
-        },
-        {
-          id: 'demo_3',
-          productId: 'prod_2',
-          productName: 'Cascão',
-          productEmoji: '🧇',
-          quantity: 4,
-          reason: 'Queda / Acidente',
-          shift: 'Tarde',
-          note: 'Escorregou no suporte do balcão',
-          timestamp: minutesAgo(45),
-          isDemo: true
-        },
-        {
-          id: 'demo_4',
-          productId: 'prod_4',
-          productName: 'Milkshake',
-          productEmoji: '🥤',
-          quantity: 1,
-          reason: 'Derretido / Fora de temperatura',
-          shift: 'Tarde',
-          note: 'Calda muito líquida, refeito para cliente',
-          timestamp: minutesAgo(15),
-          isDemo: true
-        }
-      ];
+    function updateActiveUserUI() {
+      const headerLabel = document.getElementById('activeUserLabel');
+      const bannerLabel = document.getElementById('bannerOperatorName');
+      if (activeUser) {
+        headerLabel.textContent = activeUser.name;
+        bannerLabel.textContent = `${activeUser.name} (${activeUser.role === 'gerente' ? 'Gerente' : 'Atendente'})`;
+      } else {
+        headerLabel.textContent = 'Entrar';
+        bannerLabel.textContent = 'Não identificado';
+      }
     }
 
-    function saveProducts() {
-      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+    // -------------------------------------------------------------------------
+    // AUTORIZAÇÃO DA GERÊNCIA (RPC NÍVEL 1)
+    // -------------------------------------------------------------------------
+    function requestManagerAuthorization(callback) {
+      const managers = employees.filter(e => e.role === 'gerente');
+      if (managers.length === 0) {
+        showToast('Nenhum gerente ativo encontrado no banco.', 'error');
+        return;
+      }
+
+      const select = document.getElementById('managerSelect');
+      select.innerHTML = managers.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+      if (activeUser && activeUser.role === 'gerente') {
+        select.value = activeUser.id;
+      }
+
+      document.getElementById('managerPinInput').value = '';
+      pendingManagerCallback = callback;
+
+      const modal = document.getElementById('managerModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('managerPinInput').focus(), 50);
     }
 
-    function saveRecords() {
-      localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(wasteRecords));
+    function closeManagerModal() {
+      pendingManagerCallback = null;
+      const modal = document.getElementById('managerModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
-    function autoSelectShift() {
-      const hour = new Date().getHours();
-      const shiftSelect = document.getElementById('wasteShift');
-      if (hour >= 6 && hour < 12) shiftSelect.value = 'Manhã';
-      else if (hour >= 12 && hour < 18) shiftSelect.value = 'Tarde';
-      else shiftSelect.value = 'Noite';
-    }
+    document.getElementById('managerCancelBtn').onclick = closeManagerModal;
+    document.getElementById('managerConfirmBtn').onclick = async () => {
+      const managerId = document.getElementById('managerSelect').value;
+      const managerPin = document.getElementById('managerPinInput').value.trim();
+      if (!/^\d{4}$/.test(managerPin)) {
+        showToast('Digite um PIN de 4 dígitos.', 'error');
+        return;
+      }
+      if (!pendingManagerCallback) return;
+
+      const btn = document.getElementById('managerConfirmBtn');
+      btn.disabled = true;
+      btn.textContent = 'Verificando...';
+
+      try {
+        await pendingManagerCallback(managerId, managerPin);
+        closeManagerModal();
+      } catch (err) {
+        showToast(err.message || 'Falha na autorização.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Confirmar';
+      }
+    };
 
     // -------------------------------------------------------------------------
     // FORMATAÇÃO UTILITÁRIA
@@ -814,7 +1233,7 @@
     // NAVEGAÇÃO ENTRE ABAS E FILTRO DE PERÍODO
     // -------------------------------------------------------------------------
     function switchTab(tabName) {
-      const views = ['operacao', 'produtos', 'historico'];
+      const views = ['operacao', 'produtos', 'historico', 'equipe'];
       views.forEach(v => {
         const el = document.getElementById(`view-${v}`);
         const btn = document.getElementById(`tab-${v}`);
@@ -832,8 +1251,10 @@
       if (tabName === 'produtos') {
         renderProductManagementList();
       } else if (tabName === 'historico') {
-        populateHistoryProductFilter();
+        populateHistoryFilters();
         renderHistoryTable();
+      } else if (tabName === 'equipe') {
+        renderEmployeeManagementList();
       }
     }
 
@@ -857,42 +1278,21 @@
 
       return wasteRecords.filter(rec => {
         const recDate = new Date(rec.timestamp);
-        if (currentPeriod === 'today') {
-          return recDate >= startOfToday;
-        }
-        if (currentPeriod === '7days') {
-          const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-          return recDate >= sevenDaysAgo;
-        }
-        if (currentPeriod === 'month') {
-          return recDate.getMonth() === now.getMonth() && recDate.getFullYear() === now.getFullYear();
-        }
-        return true; // 'all'
+        if (currentPeriod === 'today') return recDate >= startOfToday;
+        if (currentPeriod === '7days') return recDate >= new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        if (currentPeriod === 'month') return recDate.getMonth() === now.getMonth() && recDate.getFullYear() === now.getFullYear();
+        return true;
       });
     }
 
-    // -------------------------------------------------------------------------
-    // ATUALIZAÇÃO GERAL DA INTERFACE
-    // -------------------------------------------------------------------------
     function refreshAllUI() {
+      updateActiveUserUI();
       renderQuickProductButtons();
       renderProductManagementList();
+      renderEmployeeManagementList();
       refreshDashboard();
-      populateHistoryProductFilter();
+      populateHistoryFilters();
       renderHistoryTable();
-      updateDemoBannerVisibility();
-    }
-
-    function updateDemoBannerVisibility() {
-      const hasDemo = wasteRecords.some(r => r.isDemo);
-      const banner = document.getElementById('demoBanner');
-      if (hasDemo) {
-        banner.classList.remove('hidden');
-        banner.classList.add('flex');
-      } else {
-        banner.classList.add('hidden');
-        banner.classList.remove('flex');
-      }
     }
 
     // -------------------------------------------------------------------------
@@ -906,18 +1306,13 @@
       if (products.length === 0) {
         grid.innerHTML = `
           <div class="col-span-full text-center py-4 px-2 bg-ice-50 rounded-xl border border-dashed border-ice-300">
-            <p class="text-xs text-glacier-700/80 mb-2">Nenhum produto na lista.</p>
-          <button onclick="window.print()" title="Imprimir ou Salvar PDF" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-ice-100 text-glacier-800 border border-ice-200 hover:bg-ice-200 transition flex items-center gap-1.5">
-            <i class="fa-solid fa-print"></i>
-            <span class="hidden md:inline">PDF / Imprimir</span>
-          </button>
+            <p class="text-xs text-glacier-700/80">Nenhum produto cadastrado.</p>
           </div>
         `;
         hiddenInput.value = '';
         return;
       }
 
-      // Mantém seleção atual ou seleciona o primeiro produto
       let selectedId = hiddenInput.value;
       if (!products.some(p => p.id === selectedId)) {
         selectedId = products[0].id;
@@ -951,92 +1346,148 @@
     function adjustQty(delta) {
       const input = document.getElementById('wasteQty');
       let current = parseInt(input.value, 10) || 0;
-      current = Math.max(1, current + delta);
+      current = Math.min(500, Math.max(1, current + delta));
       input.value = current;
     }
 
     function setupFormListeners() {
-      // Submissão do formulário de desperdício
-      document.getElementById('wasteForm').addEventListener('submit', (e) => {
+      // Registrar desperdício
+      document.getElementById('wasteForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+
+        if (!activeUser) {
+          showToast('Identifique-se com seu PIN antes de registrar.', 'info');
+          openLoginModal();
+          return;
+        }
+
         const productId = document.getElementById('selectedProductId').value;
         const prod = products.find(p => p.id === productId);
-
         if (!prod) {
-          showToast('Selecione ou cadastre um produto antes de registrar.', 'error');
+          showToast('Selecione um produto antes de registrar.', 'error');
           return;
         }
 
         const quantity = parseInt(document.getElementById('wasteQty').value, 10);
-        if (isNaN(quantity) || quantity <= 0) {
-          showToast('Informe uma quantidade maior que zero.', 'error');
+        if (isNaN(quantity) || quantity <= 0 || quantity > 500) {
+          showToast('Informe uma quantidade entre 1 e 500.', 'error');
           return;
         }
 
         const reason = document.getElementById('wasteReason').value;
         const shift = document.getElementById('wasteShift').value;
         const note = document.getElementById('wasteNote').value.trim();
+        const nowIso = new Date().toISOString();
+        const logId = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
 
-        const newRecord = {
-          id: 'rec_' + Date.now(),
-          productId: prod.id,
-          productName: prod.name,
-          productEmoji: prod.emoji || '🍦',
-          quantity: quantity,
-          reason,
-          shift,
-          note,
-          timestamp: new Date().toISOString(),
-          isDemo: false
-        };
+        const btn = document.getElementById('submitWasteBtn');
+        btn.disabled = true;
 
-        wasteRecords.unshift(newRecord);
-        saveRecords();
+        try {
+          await callRpc('register_waste_log', {
+  p_id: logId,
+  p_product_id: prod.id,
+  p_product_name: prod.name,
+  p_product_emoji: prod.emoji || '🍦',
+  p_quantity: quantity,
+  p_reason: reason,
+  p_shift: shift,
+  p_note: note,
+  p_employee_id: activeUser.id,
+  p_created_at: nowIso
+});
 
-        // Reset parcial mantendo produto/turno para agilizar lançamentos em sequência
-        document.getElementById('wasteQty').value = 1;
-        document.getElementById('wasteNote').value = '';
+          wasteRecords.unshift({
+            id: logId,
+            productId: prod.id,
+            productName: prod.name,
+            productEmoji: prod.emoji || '🍦',
+            quantity,
+            reason,
+            shift,
+            note,
+            employeeId: activeUser.id,
+            employeeName: activeUser.name,
+            timestamp: nowIso
+          });
+          safeStorage.set(STORAGE_KEYS.RECORDS, JSON.stringify(wasteRecords));
 
-        refreshDashboard();
-        renderHistoryTable();
-        showToast(`Registrado: ${quantity}x ${prod.name}`, 'success');
+          document.getElementById('wasteQty').value = 1;
+          document.getElementById('wasteNote').value = '';
+          refreshDashboard();
+          renderHistoryTable();
+          showToast(`Registrado por ${activeUser.name}: ${quantity}x ${prod.name}`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Erro ao salvar desperdício no Supabase.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
       });
 
-      // Submissão do formulário de novo produto
+      // Adicionar Produto (via RPC de gerente)
       document.getElementById('productForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const nameInput = document.getElementById('newProdName');
         const emojiInput = document.getElementById('newProdEmoji');
         const name = nameInput.value.trim();
 
-        if (!name) {
-          showToast('Digite o nome do produto.', 'error');
-          return;
-        }
-
+        if (!name) return;
         if (products.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-          showToast('Este produto já está cadastrado na lista.', 'info');
+          showToast('Este produto já está cadastrado.', 'info');
           return;
         }
 
-        const newProd = {
-          id: 'prod_' + Date.now(),
-          name,
-          emoji: emojiInput.value || '🍦'
-        };
+        requestManagerAuthorization(async (managerId, managerPin) => {
+          const prodId = 'prod_' + Date.now();
+          await callRpc('manage_product', {
+            p_manager_id: managerId,
+            p_manager_pin: managerPin,
+            p_action: 'create',
+            p_product_id: prodId,
+            p_name: name,
+            p_emoji: emojiInput.value || '🍦'
+          });
+          nameInput.value = '';
+          await syncFromSupabase(false);
+          selectQuickProduct(prodId);
+          showToast(`Produto "${name}" adicionado!`, 'success');
+        });
+      });
 
-        products.push(newProd);
-        saveProducts();
+      // Cadastrar Funcionário (via RPC de gerente)
+      document.getElementById('employeeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameInput = document.getElementById('newEmpName');
+        const pinInput = document.getElementById('newEmpPin');
+        const roleSelect = document.getElementById('newEmpRole');
+        const name = nameInput.value.trim();
+        const pin = pinInput.value.trim();
 
-        nameInput.value = '';
-        selectQuickProduct(newProd.id);
-        renderProductManagementList();
-        showToast(`Produto "${name}" adicionado com sucesso!`, 'success');
+        if (!name || !/^\d{4}$/.test(pin)) {
+          showToast('Preencha o nome e um PIN de 4 dígitos.', 'error');
+          return;
+        }
+
+        requestManagerAuthorization(async (managerId, managerPin) => {
+          await callRpc('manage_employee', {
+            p_manager_id: managerId,
+            p_manager_pin: managerPin,
+            p_action: 'create',
+            p_target_id: crypto.randomUUID(),
+            p_name: name,
+            p_pin: pin,
+            p_role: roleSelect.value
+          });
+          nameInput.value = '';
+          pinInput.value = '';
+          await syncFromSupabase(false);
+          showToast(`Funcionário "${name}" cadastrado!`, 'success');
+        });
       });
     }
 
     // -------------------------------------------------------------------------
-    // SEÇÃO 2: GERENCIAMENTO DE PRODUTOS (ADICIONAR / REMOVER / RESTAURAR)
+    // SEÇÃO 2: GERENCIAMENTO DE PRODUTOS E EQUIPE
     // -------------------------------------------------------------------------
     function renderEmojiPicker() {
       const grid = document.getElementById('emojiPickerGrid');
@@ -1069,8 +1520,7 @@
       if (products.length === 0) {
         container.innerHTML = `
           <div class="col-span-full py-8 text-center bg-ice-50 rounded-xl border border-dashed border-ice-300">
-            <p class="text-sm text-glacier-700/70 mb-2">Sua lista de produtos está vazia.</p>
-            <p class="text-xs text-glacier-700/50">Use o formulário ao lado para adicionar itens ou restaure os padrões.</p>
+            <p class="text-sm text-glacier-700/70">Nenhum produto cadastrado no momento.</p>
           </div>
         `;
         return;
@@ -1086,7 +1536,7 @@
             </span>
             <span class="font-semibold text-sm text-glacier-900 truncate">${prod.name}</span>
           </div>
-          <button type="button" onclick="promptDeleteProduct('${prod.id}')" title="Remover produto da lista"
+          <button type="button" onclick="promptDeleteProduct('${prod.id}')" title="Remover produto"
             class="p-2 rounded-lg text-glacier-700/60 hover:text-rose-600 hover:bg-rose-50 transition shrink-0">
             <i class="fa-solid fa-trash-can"></i>
           </button>
@@ -1099,31 +1549,101 @@
       const prod = products.find(p => p.id === prodId);
       if (!prod) return;
 
-      openConfirmModal(
-        'Remover Produto',
-        `Deseja remover "${prod.name}" dos botões de lançamento rápido? Os registros já salvos no histórico serão mantidos.`,
-        () => {
-          products = products.filter(p => p.id !== prodId);
-          saveProducts();
-          renderQuickProductButtons();
-          renderProductManagementList();
-          showToast(`"${prod.name}" removido da lista.`, 'info');
-        }
-      );
+      requestManagerAuthorization(async (managerId, managerPin) => {
+        await callRpc('manage_product', {
+          p_manager_id: managerId,
+          p_manager_pin: managerPin,
+          p_action: 'delete',
+          p_product_id: prodId
+        });
+        await syncFromSupabase(false);
+        showToast(`"${prod.name}" removido da lista.`, 'info');
+      });
     }
 
-    function promptRestoreDefaultProducts() {
-      openConfirmModal(
-        'Restaurar Produtos Padrão',
-        'Isso irá restaurar os produtos iniciais (Casquinha, Cascão, Sundae, Milkshake, Copinho e Calda / Cobertura). Deseja continuar?',
-        () => {
-          products = [...DEFAULT_PRODUCTS];
-          saveProducts();
-          renderQuickProductButtons();
-          renderProductManagementList();
-          showToast('Lista de produtos padrão restaurada!', 'success');
-        }
-      );
+    function renderEmployeeManagementList() {
+      const container = document.getElementById('employeeListContainer');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (employees.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-8 text-center bg-ice-50 rounded-xl border border-dashed border-ice-300">
+            <p class="text-sm text-glacier-700/70">Nenhum funcionário ativo encontrado.</p>
+          </div>
+        `;
+        return;
+      }
+
+      employees.forEach(emp => {
+        const isMgr = emp.role === 'gerente';
+        const card = document.createElement('div');
+        card.className = 'flex items-center justify-between p-3.5 rounded-xl bg-ice-50 border border-ice-200';
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-10 h-10 rounded-xl ${isMgr ? 'bg-amber-50 text-amber-600' : 'bg-frost-50 text-frost-700'} border border-ice-200 flex items-center justify-center shrink-0">
+              <i class="fa-solid ${isMgr ? 'fa-crown' : 'fa-user'}"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="font-semibold text-sm text-glacier-900 truncate">${emp.name}</p>
+              <span class="text-[11px] font-semibold uppercase tracking-wider ${isMgr ? 'text-amber-700' : 'text-glacier-700/70'}">
+                ${isMgr ? 'Gerente' : 'Atendente'}
+              </span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="promptChangeEmployeePin('${emp.id}')" title="Alterar PIN"
+              class="p-2 rounded-lg text-glacier-700/70 hover:text-frost-700 hover:bg-frost-50 transition">
+              <i class="fa-solid fa-key"></i>
+            </button>
+            ${isMgr ? '' : `
+              <button type="button" onclick="promptDeactivateEmployee('${emp.id}')" title="Desativar funcionário"
+                class="p-2 rounded-lg text-glacier-700/60 hover:text-rose-600 hover:bg-rose-50 transition">
+                <i class="fa-solid fa-user-slash"></i>
+              </button>
+            `}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function promptChangeEmployeePin(empId) {
+      const emp = employees.find(e => e.id === empId);
+      if (!emp) return;
+      const newPin = prompt(`Digite o novo PIN de 4 dígitos para ${emp.name}:`);
+      if (newPin === null) return;
+      if (!/^\d{4}$/.test(newPin.trim())) {
+        showToast('O novo PIN deve conter 4 dígitos numéricos.', 'error');
+        return;
+      }
+
+      requestManagerAuthorization(async (managerId, managerPin) => {
+        await callRpc('manage_employee', {
+          p_manager_id: managerId,
+          p_manager_pin: managerPin,
+          p_action: 'change_pin',
+          p_target_id: empId,
+          p_pin: newPin.trim()
+        });
+        showToast(`PIN de ${emp.name} atualizado!`, 'success');
+      });
+    }
+
+    function promptDeactivateEmployee(empId) {
+      const emp = employees.find(e => e.id === empId);
+      if (!emp) return;
+
+      requestManagerAuthorization(async (managerId, managerPin) => {
+        await callRpc('manage_employee', {
+          p_manager_id: managerId,
+          p_manager_pin: managerPin,
+          p_action: 'deactivate',
+          p_target_id: empId
+        });
+        await syncFromSupabase(false);
+        showToast(`${emp.name} foi desativado.`, 'info');
+      });
     }
 
     // -------------------------------------------------------------------------
@@ -1132,7 +1652,6 @@
     function refreshDashboard() {
       const filtered = getFilteredRecordsByPeriod();
 
-      // 1. Cálculo dos KPIs
       const totalItems = filtered.reduce((acc, r) => acc + r.quantity, 0);
       document.getElementById('kpiTotalItems').textContent = totalItems.toLocaleString('pt-BR');
 
@@ -1144,7 +1663,6 @@
       };
       document.getElementById('kpiPeriodLabel').textContent = periodNames[currentPeriod];
 
-      // Agrupamento por Produto
       const byProduct = {};
       filtered.forEach(r => {
         if (!byProduct[r.productName]) {
@@ -1164,7 +1682,6 @@
         document.getElementById('kpiTopProductSub').textContent = 'Sem registros no período';
       }
 
-      // Agrupamento por Motivo
       const byReason = {};
       filtered.forEach(r => {
         byReason[r.reason] = (byReason[r.reason] || 0) + r.quantity;
@@ -1181,7 +1698,6 @@
         document.getElementById('kpiTopReasonSub').textContent = 'Sem registros no período';
       }
 
-      // Agrupamento por Turno
       const byShift = {};
       filtered.forEach(r => {
         byShift[r.shift] = (byShift[r.shift] || 0) + r.quantity;
@@ -1199,21 +1715,15 @@
         document.getElementById('kpiTopShiftSub').textContent = 'Sem registros no período';
       }
 
-      // 2. Renderizar Gráficos
       renderCharts(sortedProducts, sortedReasons);
-
-      // 3. Renderizar Tabela de Últimos Lançamentos (máx 5)
       renderRecentTable(filtered.slice(0, 5));
     }
 
     function renderCharts(sortedProducts, sortedReasons) {
-      // Gráfico de Barras: Quantidade por Produto
       const prodCanvas = document.getElementById('productChart');
       const prodEmpty = document.getElementById('productChartEmpty');
 
-      if (productChartInstance) {
-        productChartInstance.destroy();
-      }
+      if (productChartInstance) productChartInstance.destroy();
 
       if (sortedProducts.length === 0) {
         prodCanvas.classList.add('hidden');
@@ -1230,49 +1740,31 @@
             datasets: [{
               label: 'Quantidade (un.)',
               data: topSlice.map(item => item[1].qty),
-              backgroundColor: [
-                '#0891B2', '#06B6D4', '#38BDF8', '#0284C7', '#6366F1', '#8B5CF6'
-              ],
+              backgroundColor: ['#0891B2', '#06B6D4', '#38BDF8', '#0284C7', '#6366F1', '#8B5CF6'],
               borderRadius: 8,
               maxBarThickness: 38
             }]
           },
           options: {
+            animation: false,
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
               legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  label: (ctx) => ` Perdidos: ${ctx.raw} un.`
-                }
-              }
+              tooltip: { callbacks: { label: (ctx) => ` Perdidos: ${ctx.raw} un.` } }
             },
             scales: {
-              y: {
-                beginAtZero: true,
-                grid: { color: '#F1F5F9' },
-                ticks: {
-                  precision: 0,
-                  font: { size: 11 }
-                }
-              },
-              x: {
-                grid: { display: false },
-                ticks: { font: { size: 11 } }
-              }
+              y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { precision: 0, font: { size: 11 } } },
+              x: { grid: { display: false }, ticks: { font: { size: 11 } } }
             }
           }
         });
       }
 
-      // Gráfico de Rosca: Motivos
       const reasonCanvas = document.getElementById('reasonChart');
       const reasonEmpty = document.getElementById('reasonChartEmpty');
 
-      if (reasonChartInstance) {
-        reasonChartInstance.destroy();
-      }
+      if (reasonChartInstance) reasonChartInstance.destroy();
 
       if (sortedReasons.length === 0) {
         reasonCanvas.classList.add('hidden');
@@ -1287,26 +1779,18 @@
             labels: sortedReasons.map(item => item[0]),
             datasets: [{
               data: sortedReasons.map(item => item[1]),
-              backgroundColor: [
-                '#0891B2', '#0EA5E9', '#6366F1', '#F59E0B', '#10B981', '#F43F5E'
-              ],
+              backgroundColor: ['#0891B2', '#0EA5E9', '#6366F1', '#F59E0B', '#10B981', '#F43F5E'],
               borderWidth: 2,
               borderColor: '#FFFFFF'
             }]
           },
           options: {
+            animation: false,
             responsive: true,
             maintainAspectRatio: false,
             cutout: '62%',
             plugins: {
-              legend: {
-                position: 'bottom',
-                labels: {
-                  boxWidth: 10,
-                  padding: 10,
-                  font: { size: 11 }
-                }
-              }
+              legend: { position: 'bottom', labels: { boxWidth: 10, padding: 10, font: { size: 11 } } }
             }
           }
         });
@@ -1320,7 +1804,7 @@
       if (records.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="5" class="py-6 text-center text-xs text-glacier-700/60">
+            <td colspan="6" class="py-6 text-center text-xs text-glacier-700/60">
               Nenhum desperdício registrado neste período.
             </td>
           </tr>
@@ -1340,6 +1824,7 @@
             <span class="px-2 py-0.5 rounded-md bg-frost-50 font-bold text-xs text-frost-700">${rec.quantity}</span>
           </td>
           <td class="py-2.5 px-3 text-xs text-glacier-700">${rec.reason}</td>
+          <td class="py-2.5 px-3 text-xs font-semibold text-frost-700 whitespace-nowrap">${rec.employeeName}</td>
           <td class="py-2.5 pl-3 text-right text-xs font-medium text-glacier-700 whitespace-nowrap">${rec.shift}</td>
         `;
         tbody.appendChild(tr);
@@ -1349,38 +1834,47 @@
     // -------------------------------------------------------------------------
     // SEÇÃO 4: HISTÓRICO DETALHADO, EXCLUSÃO E EXPORTAÇÃO CSV
     // -------------------------------------------------------------------------
-    function populateHistoryProductFilter() {
-      const select = document.getElementById('historyFilterProduct');
-      const currentVal = select.value;
-      const uniqueNames = [...new Set(wasteRecords.map(r => r.productName))];
-
-      select.innerHTML = '<option value="ALL">Todos os produtos</option>';
-      uniqueNames.forEach(name => {
+    function populateHistoryFilters() {
+      const prodSelect = document.getElementById('historyFilterProduct');
+      const curProd = prodSelect.value;
+      const uniqueProds = [...new Set(wasteRecords.map(r => r.productName))];
+      prodSelect.innerHTML = '<option value="ALL">Todos os produtos</option>';
+      uniqueProds.forEach(name => {
         const opt = document.createElement('option');
-        opt.value = name;
-        opt.textContent = name;
-        select.appendChild(opt);
+        opt.value = name; opt.textContent = name;
+        prodSelect.appendChild(opt);
       });
+      if (uniqueProds.includes(curProd)) prodSelect.value = curProd;
 
-      if (uniqueNames.includes(currentVal)) {
-        select.value = currentVal;
-      }
+      const empSelect = document.getElementById('historyFilterEmployee');
+      const curEmp = empSelect.value;
+      const uniqueEmps = [...new Set(wasteRecords.map(r => r.employeeName).filter(Boolean))];
+      empSelect.innerHTML = '<option value="ALL">Todos os funcionários</option>';
+      uniqueEmps.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name; opt.textContent = name;
+        empSelect.appendChild(opt);
+      });
+      if (uniqueEmps.includes(curEmp)) empSelect.value = curEmp;
     }
 
     function getFilteredHistoryRecords() {
       const search = document.getElementById('historySearch').value.toLowerCase().trim();
       const prodFilter = document.getElementById('historyFilterProduct').value;
       const reasonFilter = document.getElementById('historyFilterReason').value;
+      const empFilter = document.getElementById('historyFilterEmployee').value;
 
       return wasteRecords.filter(rec => {
         const matchesProd = prodFilter === 'ALL' || rec.productName === prodFilter;
         const matchesReason = reasonFilter === 'ALL' || rec.reason === reasonFilter;
+        const matchesEmp = empFilter === 'ALL' || rec.employeeName === empFilter;
         const matchesSearch = !search ||
           rec.productName.toLowerCase().includes(search) ||
           (rec.note && rec.note.toLowerCase().includes(search)) ||
+          (rec.employeeName && rec.employeeName.toLowerCase().includes(search)) ||
           rec.shift.toLowerCase().includes(search);
 
-        return matchesProd && matchesReason && matchesSearch;
+        return matchesProd && matchesReason && matchesEmp && matchesSearch;
       });
     }
 
@@ -1394,7 +1888,7 @@
       if (records.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="7" class="py-10 text-center text-sm text-glacier-700/60">
+            <td colspan="8" class="py-10 text-center text-sm text-glacier-700/60">
               Nenhum registro encontrado com os filtros atuais.
             </td>
           </tr>
@@ -1409,17 +1903,16 @@
             <td class="py-3 px-3 text-xs text-glacier-700 whitespace-nowrap">${formatFullDateTime(rec.timestamp)}</td>
             <td class="py-3 px-3 font-semibold text-glacier-900 whitespace-nowrap">
               <span class="mr-1.5">${rec.productEmoji || '🍦'}</span>${rec.productName}
-              ${rec.isDemo ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-normal">Exemplo</span>' : ''}
             </td>
             <td class="py-3 px-3 text-center font-bold text-frost-700">${rec.quantity}</td>
             <td class="py-3 px-3 text-xs text-glacier-800">${rec.reason}</td>
             <td class="py-3 px-3 text-xs text-glacier-700 whitespace-nowrap">${rec.shift}</td>
+            <td class="py-3 px-3 text-xs font-semibold text-frost-700 whitespace-nowrap">${rec.employeeName || '—'}</td>
             <td class="py-3 px-3 text-xs text-glacier-700/80 max-w-xs truncate" title="${rec.note || ''}">${rec.note || '—'}</td>
             <td class="py-3 px-3 text-center no-print">
-              <button onclick="promptDeleteRecord('${rec.id}')" title="Excluir lançamento" class="p-1.5 rounded-lg text-glacier-700/60 hover:text-rose-600 hover:bg-rose-50 transition">
-            <button onclick="window.print()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-glacier-800 text-white hover:bg-glacier-900 transition flex items-center gap-1.5 shadow-xs">
-              <i class="fa-solid fa-file-pdf"></i> Imprimir / PDF
-            </button>
+              <button onclick="promptDeleteRecord('${rec.id}')" title="Excluir lançamento (requer gerente)" class="p-1.5 rounded-lg text-glacier-700/60 hover:text-rose-600 hover:bg-rose-50 transition">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
             </td>
           `;
           tbody.appendChild(tr);
@@ -1430,52 +1923,17 @@
     }
 
     function promptDeleteRecord(id) {
-      openConfirmModal(
-        'Excluir Registro',
-        'Deseja excluir permanentemente este lançamento de desperdício?',
-        () => {
-          wasteRecords = wasteRecords.filter(r => r.id !== id);
-          saveRecords();
-          refreshAllUI();
-          showToast('Registro excluído.', 'info');
-        }
-      );
+      requestManagerAuthorization(async (managerId, managerPin) => {
+        await callRpc('delete_waste_log', {
+          p_manager_id: managerId,
+          p_manager_pin: managerPin,
+          p_log_id: id
+        });
+        await syncFromSupabase(false);
+        showToast('Registro excluído.', 'info');
+      });
     }
 
-    function promptClearDemoData() {
-      openConfirmModal(
-        'Limpar Dados de Exemplo',
-        'Isso removerá apenas os registros fictícios de demonstração, mantendo seus registros reais intactos.',
-        () => {
-          wasteRecords = wasteRecords.filter(r => !r.isDemo);
-          localStorage.setItem(STORAGE_KEYS.DEMO_FLAG, 'false');
-          saveRecords();
-          refreshAllUI();
-          showToast('Dados de exemplo removidos com sucesso!', 'success');
-        }
-      );
-    }
-
-    function promptClearAllHistory() {
-      if (wasteRecords.length === 0) {
-        showToast('O histórico já está vazio.', 'info');
-        return;
-      }
-
-      openConfirmModal(
-        'Limpar Todo o Histórico',
-        'Tem certeza que deseja apagar TODOS os registros de desperdício? Esta ação não pode ser desfeita.',
-        () => {
-          wasteRecords = [];
-          localStorage.setItem(STORAGE_KEYS.DEMO_FLAG, 'false');
-          saveRecords();
-          refreshAllUI();
-          showToast('Todo o histórico foi limpo.', 'info');
-        }
-      );
-    }
-
-    // Exportação CSV (Padrão Brasil com ponto-e-vírgula e BOM UTF-8 para Excel, sem coluna de preço)
     function exportCSV() {
       if (wasteRecords.length === 0) {
         showToast('Não há registros para exportar.', 'error');
@@ -1488,6 +1946,7 @@
         'Quantidade (Unidades)',
         'Motivo',
         'Turno',
+        'Responsavel',
         'Observacao'
       ];
 
@@ -1497,6 +1956,7 @@
         rec.quantity,
         `"${rec.reason.replace(/"/g, '""')}"`,
         rec.shift,
+        `"${(rec.employeeName || '').replace(/"/g, '""')}"`,
         `"${(rec.note || '').replace(/"/g, '""')}"`
       ]);
 
@@ -1508,10 +1968,11 @@
       const todayStr = new Date().toISOString().slice(0, 10);
       link.setAttribute('href', url);
       link.setAttribute('download', `coldwatcher_desperdicio_${todayStr}.csv`);
+      link.setAttribute('target', '_blank');
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
 
       showToast('Relatório CSV exportado com sucesso!', 'success');
     }
@@ -1578,4 +2039,3 @@
   </script>
 </body>
 </html>
-```
